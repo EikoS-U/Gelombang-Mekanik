@@ -1,0 +1,2480 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi 3D Gelombang Mekanik & Bunyi</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      /* Palet Dasar Nyaman di Mata: Krem Hangat & Hijau Sage Lembut */
+      --bg-app: #f3f2ea;
+      --bg-panel: #fcfbf7;
+      --bg-subpanel: #f5f6ef;
+      --border-soft: #dcded2;
+      --text-main: #1c2621;
+      --text-muted: #526058;
+      --accent: #0f766e;       /* Hijau Teal / Zamrud Teduh */
+      --accent-hover: #115e59;
+      --accent-soft: #e6f2ef;
+      --warm-amber: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      height: 100%;
+      overflow-x: hidden;
+    }
+
+    /* Tata letak desktop penuh tanpa scroll halaman utama */
+    @media (min-width: 1024px) {
+      body {
+        height: 100vh;
+        overflow: hidden;
+      }
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scrollbar halus bernuansa sage */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #c5cbbd;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #9ca694;
+    }
+
+    /* Slider kustom bernuansa hijau zamrud & krem */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #dfe3d5;
+      border-radius: 9999px;
+      outline: none;
+      transition: background 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0f766e;
+      border: 2px solid #fcfbf7;
+      box-shadow: 0 1px 4px rgba(28, 38, 33, 0.28);
+      cursor: pointer;
+      transition: transform 0.12s, background 0.12s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #115e59;
+    }
+    input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Label HUD 3D berlatar krem hangat agar tidak silau */
+    .hud-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(252, 251, 247, 0.94);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(163, 173, 156, 0.55);
+      color: #1c2621;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(28, 38, 33, 0.1);
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+
+    /* Kotak rumus dengan gradien krem-kehijauan lembut */
+    .formula-box {
+      background: linear-gradient(135deg, #f7f8f0 0%, #eef5ef 100%);
+      border: 1px solid #c6dacb;
+      border-left: 3.5px solid #0f766e;
+    }
+
+    /* Identitas footer */
+    .footer-identity {
+      color: #3f5e53;
+      letter-spacing: 0.015em;
+    }
+  </style>
+</head>
+<body class="flex flex-col lg:h-screen bg-[#f3f2ea] text-[#1c2621] select-none">
+
+  <!-- ========================================================= -->
+  <!-- 1. BLOCK ATAS: HEADER NAVIGASI (JUDUL, TAB BAB & SUBMENU) -->
+  <!-- ========================================================= -->
+  <header class="shrink-0 bg-[#fcfbf7] border-b border-[#dcded2] shadow-xs z-20">
+    <!-- Baris Atas: Judul & Tab Utama -->
+    <div class="px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#ecece2]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-700 to-emerald-600 flex items-center justify-center shadow-sm text-[#fcfbf7] shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-[#1c2621] leading-tight">
+            Simulasi 3D Gelombang Mekanik &amp; Bunyi
+          </h1>
+          <p class="text-[11px] text-[#5c6b62] hidden sm:block leading-none mt-0.5">
+            Laboratorium Virtual Fisika 3D
+          </p>
+        </div>
+      </div>
+
+      <!-- Tab Utama 2 Bab -->
+      <nav class="flex items-center gap-1.5 bg-[#ebeae0] p-1 rounded-xl border border-[#dcded2]" aria-label="Navigasi Bab">
+        <button id="tab-ch16" onclick="selectChapter(16)"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 cursor-pointer">
+          Gerak Gelombang
+        </button>
+        <button id="tab-ch17" onclick="selectChapter(17)"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 cursor-pointer">
+          Gelombang Bunyi
+        </button>
+      </nav>
+    </div>
+
+    <!-- Baris Bawah: Submenu Dinamis -->
+    <div id="submenu-bar" class="px-4 py-1.5 bg-[#f5f6ef] flex items-center gap-2 overflow-x-auto custom-scroll">
+      <!-- Diisi dinamis oleh JS -->
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- AREA UTAMA TENGAH: KIRI (KONTROL), TENGAH (3D), KANAN (KONSEP) -->
+  <!-- ========================================================= -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
+
+    <!-- 2. BLOCK PANEL KIRI: KONTROL ANIMASI -->
+    <aside class="w-full lg:w-[280px] xl:w-[290px] shrink-0 bg-[#fcfbf7] border-b lg:border-b-0 lg:border-r border-[#dcded2] flex flex-col min-h-0">
+      <!-- Header Panel Kiri + Tombol Dasar -->
+      <div class="p-3 border-b border-[#e5e7dc] bg-[#f5f6ef] shrink-0">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#526058]">Kontrol Simulasi</span>
+          <span id="sim-status-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100/90 text-emerald-800 border border-emerald-200">
+            Berjalan
+          </span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btn-play-pause" onclick="togglePlayPause()"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-[#fcfbf7] text-xs font-semibold shadow-xs transition cursor-pointer">
+            <span id="icon-play-pause">⏸</span>
+            <span id="text-play-pause">Jeda</span>
+          </button>
+          <button onclick="resetSimulation()"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-[#ebeae0] hover:bg-[#dfe0d4] text-[#2a3630] text-xs font-semibold border border-[#d2d5c7] transition cursor-pointer"
+            title="Atur ulang parameter ke nilai awal">
+            ↺ Reset
+          </button>
+          <button onclick="resetCamera()"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-[#ebeae0] hover:bg-[#dfe0d4] text-[#2a3630] text-xs font-semibold border border-[#d2d5c7] transition cursor-pointer"
+            title="Kembalikan sudut pandang kamera 3D">
+            🎥 Kamera
+          </button>
+        </div>
+      </div>
+
+      <!-- Kontrol Dinamis Sesuai Submenu Aktif -->
+      <div id="controls-container" class="p-3.5 space-y-3.5 overflow-y-auto custom-scroll flex-1 select-text">
+        <!-- Diisi dinamis oleh JS -->
+      </div>
+    </aside>
+
+    <!-- 3. BLOCK TENGAH: AREA KANVAS SIMULASI 3D -->
+    <section class="relative flex-1 min-h-[380px] lg:min-h-0 bg-[#e6ebe2] overflow-hidden flex flex-col">
+      <!-- Container Three.js -->
+      <div id="canvas-wrapper" class="relative w-full h-full flex-1">
+        <canvas id="three-canvas" class="block w-full h-full outline-none"></canvas>
+
+        <!-- SVG Leader Lines + HUD Labels Overlay -->
+        <svg id="hud-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+        <div id="hud-labels" class="absolute inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+        <!-- Judul Submodul Mengambang Halus di Pojok Kiri Atas Kanvas -->
+        <div class="absolute top-3 left-3 z-10 pointer-events-none">
+          <div class="bg-[#fcfbf7]/90 backdrop-blur-md border border-[#cfd4c6] rounded-xl px-3 py-1.5 shadow-xs">
+            <div id="canvas-badge-sub" class="text-[10px] font-bold uppercase tracking-wider text-teal-700">Bab 16 • 16.1</div>
+            <div id="canvas-badge-title" class="text-xs sm:text-sm font-bold text-[#1c2621]">Jenis Gelombang Mekanik</div>
+          </div>
+        </div>
+
+        <!-- Indikator Interaksi OrbitControls di Pojok Kanan Bawah -->
+        <div class="absolute bottom-3 right-3 z-10 pointer-events-none">
+          <div class="bg-[#24332c]/80 backdrop-blur-sm text-[#f7f6ef] text-[11px] font-medium px-3 py-1.5 rounded-full shadow-xs flex items-center gap-1.5">
+            <span>🖱️</span>
+            <span>Seret untuk putar 3D • Gulir untuk zoom</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. BLOCK KANAN: PANEL PENJELASAN KONSEP -->
+    <aside class="w-full lg:w-[310px] xl:w-[325px] shrink-0 bg-[#fcfbf7] border-t lg:border-t-0 lg:border-l border-[#dcded2] flex flex-col min-h-0">
+      <div class="px-3.5 py-2.5 border-b border-[#e5e7dc] bg-[#f5f6ef] shrink-0 flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-[#526058]">Penjelasan Konsep</span>
+        </span>
+      </div>
+      <div id="concept-container" class="p-3.5 space-y-3.5 overflow-y-auto custom-scroll flex-1 text-xs leading-relaxed text-[#2c3832] select-text">
+        <!-- Diisi dinamis oleh JS -->
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- 5. BLOCK BAWAH HORIZONTAL: METRIK REAL-TIME + FOOTER IDENTITAS -->
+  <!-- ========================================================= -->
+  <footer class="shrink-0 bg-[#fcfbf7] border-t border-[#dcded2] z-20">
+    <!-- Baris Atas: Strip Horizontal Readout Fisika Real-Time -->
+    <div id="metrics-bar" class="px-4 py-2 bg-[#f5f6ef] border-b border-[#e4e6da] flex items-stretch gap-2.5 overflow-x-auto custom-scroll">
+      <!-- 4-5 Kartu Metrik Fisika Dinamis -->
+    </div>
+
+    <!-- Baris Paling Bawah: Catatan Kaki Identitas Wajib -->
+    <div class="px-4 py-1.5 bg-[#fcfbf7] text-center">
+      <p class="footer-identity text-[11px] sm:text-xs font-medium m-0">
+        Simulasi 3D Gelombang Mekanik &amp; Bunyi - Zulaikah - Eko
+      </p>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- LOGIKA UTAMA SIMULASI 3D & FISIKA (SERWAY & JEWETT)       -->
+  <!-- ========================================================= -->
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // 1. DEFINISI MODUL, SUBMENU, DAN STATE PARAMETER FISIKA
+    // =========================================================================
+    const CHAPTER_MODULES = {
+      16: [
+        { id: '16.1', label: 'Jenis Gelombang', shortTitle: 'Jenis Gelombang Mekanik' },
+        { id: '16.2', label: 'Gelombang Berjalan & Daya', shortTitle: 'Gelombang Berjalan & Daya' },
+        { id: '16.4', label: 'Pemantulan & Transmisi', shortTitle: 'Pemantulan & Transmisi Pulsa' }
+      ],
+      17: [
+        { id: '17.1', label: 'Tekanan & Cepat Rambat Bunyi', shortTitle: 'Tekanan & Cepat Rambat Bunyi' },
+        { id: '17.3', label: 'Intensitas & Gelombang Bola', shortTitle: 'Intensitas & Gelombang Bola' },
+        { id: '17.4', label: 'Efek Doppler & Gelombang Kejut', shortTitle: 'Efek Doppler & Gelombang Kejut' }
+      ]
+    };
+
+    // Konstanta medium bunyi (Serway & Jewett Tabel 17.1)
+    const SOUND_MEDIA = {
+      air:   { name: 'Udara',        rho: 1.20, vBase: 343,  color: 0x0f766e, desc: 'Gas (bergantung suhu T_C)' },
+      water: { name: 'Air (25°C)',   rho: 997,  vBase: 1493, color: 0x0284c7, desc: 'Zat cair' },
+      iron:  { name: 'Besi (Padat)', rho: 7860, vBase: 5950, color: 0x475569, desc: 'Zat padat (logam)' }
+    };
+
+    // State default tiap modul agar tombol Reset bisa mengembalikan secara akurat
+    function getDefaultState() {
+      return {
+        // 16.1 Jenis Gelombang
+        m16_1: {
+          mode: 'transverse', // 'transverse' | 'longitudinal' | 'water'
+          amplitude: 0.9,     // skala visual 0.2 - 1.5
+          frequency: 0.8,     // Hz (0.3 - 2.0)
+          simSpeed: 1.0,      // 0.2 - 2.0
+          showParticleP: true
+        },
+        // 16.2-16.5 Gelombang Berjalan & Daya
+        m16_2: {
+          A: 0.14,            // m (0.02 - 0.25)
+          f: 2.0,             // Hz (0.5 - 5.0)
+          T: 80,              // N (10 - 200)
+          mu: 0.05,           // kg/m (0.01 - 0.20)
+          direction: 1,       // +1 (+x kanan), -1 (-x kiri)
+          showVectors: true,
+          showMarkers: true
+        },
+        // 16.4 Pemantulan & Transmisi
+        m16_4: {
+          scenario: 'fixed',  // 'fixed' | 'free' | 'lightToHeavy' | 'heavyToLight'
+          massRatio: 4.0,     // rasio mu_berat / mu_ringan (2.0 - 9.0)
+          pulseTime: 0,       // waktu lokal pulsa sejak dikirim
+          pulseActive: true
+        },
+        // 17.1-17.2 Tekanan & Cepat Rambat Bunyi
+        m17_1: {
+          medium: 'air',      // 'air' | 'water' | 'iron'
+          tempC: 20,          // °C (-20 s.d. 50)
+          freq: 400,          // Hz (100 - 1000)
+          sMaxUm: 12,         // mikrometer (2 - 25 μm) untuk perhitungan ΔP_max
+          curveMode: 'both'   // 'both' | 's_only' | 'dp_only' | 'none'
+        },
+        // 17.3 Intensitas & Gelombang Bola
+        m17_3: {
+          powerAvg: 20.0,     // W (0.1 - 100)
+          distanceR: 10.0,    // m (1 - 50)
+          showRays: true
+        },
+        // 17.4 Efek Doppler & Gelombang Kejut
+        m17_4: {
+          vS: 170,            // m/s (0 - 600)
+          vO: 0,              // m/s (-150 s.d. +150)
+          fSource: 500        // Hz (200 - 1000)
+        }
+      };
+    }
+
+    let appState = getDefaultState();
+    let currentChapter = 16;
+    let currentModule = '16.1';
+    let isPlaying = true;
+    let simTime = 0;
+
+    // =========================================================================
+    // 2. INISIALISASI THREE.JS, CAHAYA, KAMERA, DAN ORBITCONTROLS
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let activeGroup = null;
+    let currentSceneController = null;
+    let defaultCamPos = new THREE.Vector3(0, 4.2, 13.5);
+    let defaultCamTarget = new THREE.Vector3(0, 0, 0);
+    let lastFrameTime = performance.now();
+
+    function initThree() {
+      const canvas = document.getElementById('three-canvas');
+      const wrapper = document.getElementById('canvas-wrapper');
+
+      scene = new THREE.Scene();
+      // Latar belakang 3D hijau sage lembut hangat agar nyaman di mata & kontras tinggi
+      scene.background = new THREE.Color(0xe6ebe1);
+      scene.fog = new THREE.Fog(0xe6ebe1, 34, 78);
+
+      const width = wrapper.clientWidth || 640;
+      const height = wrapper.clientHeight || 420;
+      camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 150);
+      camera.position.copy(defaultCamPos);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      // Pencahayaan studio hangat agar bentuk 3D mudah diamati tanpa silau
+      const hemiLight = new THREE.HemisphereLight(0xfcfbf7, 0xbec7b4, 0.88);
+      hemiLight.position.set(0, 20, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffdf7, 0.88);
+      dirLight.position.set(8, 15, 10);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 1;
+      dirLight.shadow.camera.far = 45;
+      const d = 14;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0008;
+      scene.add(dirLight);
+
+      const accentLight = new THREE.PointLight(0x99f6e4, 0.3, 35);
+      accentLight.position.set(-10, 6, -8);
+      scene.add(accentLight);
+
+      // Lantai Laboratorium Krem-Sage Halus dengan Grid
+      const floorGeo = new THREE.PlaneGeometry(80, 80);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0xdce2d5,
+        roughness: 0.92,
+        metalness: 0.04
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -3.4;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(60, 40, 0x8d9986, 0xc3ccb9);
+      grid.position.y = -3.39;
+      grid.material.opacity = 0.42;
+      grid.material.transparent = true;
+      scene.add(grid);
+
+      // OrbitControls (dengan fallback aman jika CDN OrbitControls tidak tersedia)
+      if (typeof THREE.OrbitControls !== 'undefined') {
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.maxPolarAngle = Math.PI * 0.49;
+        controls.minDistance = 4;
+        controls.maxDistance = 42;
+      } else {
+        controls = createFallbackOrbitControls(camera, renderer.domElement);
+      }
+
+      // ResizeObserver untuk menyesuaikan kanvas secara presisi dan tajam
+      const ro = new ResizeObserver(() => {
+        const w = wrapper.clientWidth;
+        const h = wrapper.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h, false);
+        }
+      });
+      ro.observe(wrapper);
+    }
+
+    function createFallbackOrbitControls(cam, dom) {
+      let dragging = false, prevX = 0, prevY = 0;
+      const target = new THREE.Vector3(0, 0, 0);
+      const sph = new THREE.Spherical();
+      dom.addEventListener('pointerdown', (e) => { dragging = true; prevX = e.clientX; prevY = e.clientY; });
+      window.addEventListener('pointerup', () => { dragging = false; });
+      window.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = (e.clientX - prevX) * 0.006;
+        const dy = (e.clientY - prevY) * 0.006;
+        prevX = e.clientX; prevY = e.clientY;
+        sph.setFromVector3(cam.position.clone().sub(target));
+        sph.theta -= dx;
+        sph.phi = Math.max(0.2, Math.min(Math.PI * 0.48, sph.phi - dy));
+        cam.position.setFromSpherical(sph).add(target);
+        cam.lookAt(target);
+      });
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        sph.setFromVector3(cam.position.clone().sub(target));
+        sph.radius = Math.max(5, Math.min(40, sph.radius + e.deltaY * 0.01));
+        cam.position.setFromSpherical(sph).add(target);
+        cam.lookAt(target);
+      }, { passive: false });
+      return { target, update: () => cam.lookAt(target) };
+    }
+
+    function clearActiveGroup() {
+      if (currentSceneController && currentSceneController.dispose) {
+        currentSceneController.dispose();
+      }
+      if (activeGroup) {
+        activeGroup.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else obj.material.dispose();
+          }
+        });
+        scene.remove(activeGroup);
+      }
+      activeGroup = new THREE.Group();
+      scene.add(activeGroup);
+      clearHudLabels();
+    }
+
+    function setCameraView(pos, target) {
+      defaultCamPos.set(pos[0], pos[1], pos[2]);
+      defaultCamTarget.set(target[0], target[1], target[2]);
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultCamTarget);
+      controls.update();
+    }
+
+    function resetCamera() {
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultCamTarget);
+      controls.update();
+    }
+
+    // =========================================================================
+    // 3. SISTEM LABEL 3D HUD DENGAN GARIS PENUNJUK & ANTI-TUMPUK
+    // =========================================================================
+    function clearHudLabels() {
+      document.getElementById('hud-labels').innerHTML = '';
+      document.getElementById('hud-svg').innerHTML = '';
+    }
+
+    function updateHudLabels(items) {
+      const container = document.getElementById('hud-labels');
+      const svg = document.getElementById('hud-svg');
+      const wrapper = document.getElementById('canvas-wrapper');
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+
+      if (!items || items.length === 0 || w === 0 || h === 0) {
+        clearHudLabels();
+        return;
+      }
+
+      const projected = [];
+      for (const item of items) {
+        const anchor = item.worldPos.clone().project(camera);
+        if (anchor.z > 1) continue;
+        const ax = (anchor.x * 0.5 + 0.5) * w;
+        const ay = (-anchor.y * 0.5 + 0.5) * h;
+
+        const ox = item.offset ? item.offset[0] : 0;
+        const oy = item.offset ? item.offset[1] : -36;
+        let lx = Math.max(70, Math.min(w - 70, ax + ox));
+        let ly = Math.max(48, Math.min(h - 46, ay + oy));
+
+        projected.push({
+          text: item.text,
+          color: item.color || '#0f766e',
+          ax, ay, lx, ly
+        });
+      }
+
+      projected.sort((a, b) => a.ly - b.ly);
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 1; i < projected.length; i++) {
+          const prev = projected[i - 1];
+          const curr = projected[i];
+          const dx = Math.abs(curr.lx - prev.lx);
+          const dy = curr.ly - prev.ly;
+          if (dx < 130 && dy < 28) {
+            const shift = (28 - dy) * 0.55;
+            prev.ly = Math.max(44, prev.ly - shift);
+            curr.ly = Math.min(h - 42, curr.ly + shift);
+          }
+        }
+      }
+
+      let labelsHTML = '';
+      let svgHTML = '';
+      for (const p of projected) {
+        svgHTML += `<line x1="${p.ax.toFixed(1)}" y1="${p.ay.toFixed(1)}" x2="${p.lx.toFixed(1)}" y2="${p.ly.toFixed(1)}" stroke="${p.color}" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.78" />`;
+        svgHTML += `<circle cx="${p.ax.toFixed(1)}" cy="${p.ay.toFixed(1)}" r="3" fill="${p.color}" />`;
+        labelsHTML += `<div class="hud-label" style="left:${p.lx.toFixed(1)}px; top:${p.ly.toFixed(1)}px; border-left:3px solid ${p.color};">${p.text}</div>`;
+      }
+      svg.innerHTML = svgHTML;
+      container.innerHTML = labelsHTML;
+    }
+
+    // =========================================================================
+    // 4. CONTROLLER 3D UNTUK TIAP SUBMENU (6 SIMULASI FISIKA)
+    // =========================================================================
+
+    // -------------------------------------------------------------------------
+    // SUBMENU 16.1: JENIS GELOMBANG (Transversal, Longitudinal, Permukaan Air)
+    // -------------------------------------------------------------------------
+    function buildModule16_1() {
+      const st = appState.m16_1;
+      const mode = st.mode;
+
+      if (mode === 'transverse') {
+        setCameraView([0, 3.2, 13.5], [0, 0, 0]);
+        const N = 85;
+        const length = 12;
+        const startX = -6;
+
+        const postGeo = new THREE.CylinderGeometry(0.18, 0.22, 4.2, 20);
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x3b4d44, metalness: 0.35, roughness: 0.45 });
+        const rightPost = new THREE.Mesh(postGeo, postMat);
+        rightPost.position.set(6.2, -1.3, 0);
+        rightPost.castShadow = true;
+        activeGroup.add(rightPost);
+
+        const driverMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.3, roughness: 0.3 });
+        const driverKnob = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), driverMat);
+        driverKnob.castShadow = true;
+        activeGroup.add(driverKnob);
+
+        const eqGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-6, 0, 0), new THREE.Vector3(6, 0, 0)
+        ]);
+        const eqLine = new THREE.Line(eqGeo, new THREE.LineDashedMaterial({ color: 0x6b7c72, dashSize: 0.25, gapSize: 0.15 }));
+        eqLine.computeLineDistances();
+        activeGroup.add(eqLine);
+
+        const beads = [];
+        const beadGeo = new THREE.SphereGeometry(0.13, 16, 16);
+        const beadMatTeal = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.32, metalness: 0.12 });
+        const beadMatRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.3, roughness: 0.25 });
+
+        const pIndex = Math.floor(N * 0.48);
+        const points = [];
+        for (let i = 0; i < N; i++) {
+          const x = startX + (i / (N - 1)) * length;
+          points.push(new THREE.Vector3(x, 0, 0));
+          const isP = (i === pIndex);
+          const m = new THREE.Mesh(isP ? new THREE.SphereGeometry(0.24, 24, 24) : beadGeo, isP ? beadMatRed : beadMatTeal);
+          m.position.set(x, 0, 0);
+          m.castShadow = true;
+          activeGroup.add(m);
+          beads.push(m);
+        }
+
+        const px = startX + (pIndex / (N - 1)) * length;
+        const trackGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(px, -2.0, 0), new THREE.Vector3(px, 2.0, 0)
+        ]);
+        const trackLine = new THREE.Line(trackGeo, new THREE.LineDashedMaterial({ color: 0xdc2626, dashSize: 0.18, gapSize: 0.12 }));
+        trackLine.computeLineDistances();
+        activeGroup.add(trackLine);
+
+        const propArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1.5, 2.25, 0), 3.0, 0x0f766e, 0.45, 0.26);
+        activeGroup.add(propArrow);
+
+        const oscArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(px, 0, 0), 1.0, 0xdc2626, 0.3, 0.18);
+        activeGroup.add(oscArrow);
+
+        let tubeMesh = null;
+        const tubeMat = new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.35, metalness: 0.08 });
+
+        return {
+          update(dt, t) {
+            const A = st.amplitude;
+            const f = st.frequency;
+            const omega = 2 * Math.PI * f;
+            const k = (2 * Math.PI) / 4.2;
+            const v = omega / k;
+
+            for (let i = 0; i < N; i++) {
+              const x = startX + (i / (N - 1)) * length;
+              const y = A * Math.sin(k * (x - startX) - omega * t);
+              points[i].set(x, y, 0);
+              beads[i].position.set(x, y, 0);
+            }
+
+            if (tubeMesh) {
+              tubeMesh.geometry.dispose();
+              activeGroup.remove(tubeMesh);
+            }
+            const curve = new THREE.CatmullRomCurve3(points);
+            tubeMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.065, 10, false), tubeMat);
+            tubeMesh.castShadow = true;
+            activeGroup.add(tubeMesh);
+
+            driverKnob.position.copy(points[0]);
+
+            const pPos = points[pIndex];
+            const vy = -omega * A * Math.cos(k * (pPos.x - startX) - omega * t);
+            beads[pIndex].visible = true;
+            trackLine.visible = st.showParticleP;
+            oscArrow.visible = st.showParticleP && Math.abs(vy) > 0.08;
+            if (oscArrow.visible) {
+              oscArrow.position.copy(pPos);
+              oscArrow.setDirection(new THREE.Vector3(0, vy >= 0 ? 1 : -1, 0));
+              oscArrow.setLength(Math.min(1.5, Math.max(0.35, Math.abs(vy) * 0.25)), 0.28, 0.16);
+            }
+
+            const hud = [
+              { worldPos: new THREE.Vector3(0, 2.25, 0), text: 'Arah Rambat Gelombang (v)', color: '#0f766e', offset: [0, -24] }
+            ];
+            if (st.showParticleP) {
+              hud.push({ worldPos: pPos.clone(), text: 'Partikel P (Getar ⊥ Rambat)', color: '#dc2626', offset: [65, -34] });
+            }
+            updateHudLabels(hud);
+
+            updateMetricsBar([
+              { label: 'Jenis Gelombang', value: 'Transversal', sub: 'Getar ⊥ Rambat' },
+              { label: 'Amplitudo (A)', value: `${(A * 10).toFixed(1)} cm`, sub: 'Simpangan maks.' },
+              { label: 'Frekuensi (f)', value: `${f.toFixed(2)} Hz`, sub: `T = ${(1/f).toFixed(2)} s` },
+              { label: 'Cepat Rambat (v)', value: `${v.toFixed(2)} m/s`, sub: 'λ = 4.20 m' }
+            ]);
+          }
+        };
+      }
+
+      if (mode === 'longitudinal') {
+        setCameraView([0, 3.0, 13.8], [0, 0, 0]);
+        const length = 11.5;
+        const startX = -5.75;
+        const turns = 26;
+        const coilRadius = 0.72;
+        const samples = 240;
+
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(0.4, 2.6, 2.2),
+          new THREE.MeshStandardMaterial({ color: 0x3b4d44, roughness: 0.55 })
+        );
+        wall.position.set(startX + length + 0.2, 0, 0);
+        wall.castShadow = true;
+        activeGroup.add(wall);
+
+        const pistonMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.4, roughness: 0.3 });
+        const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.3, 28), pistonMat);
+        piston.rotation.z = Math.PI / 2;
+        piston.castShadow = true;
+        activeGroup.add(piston);
+
+        const pMarker = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 20, 20),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.3 })
+        );
+        pMarker.castShadow = true;
+        activeGroup.add(pMarker);
+
+        const pBaseX = startX + length * 0.5;
+        const trackGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(pBaseX - 1.2, coilRadius + 0.45, 0),
+          new THREE.Vector3(pBaseX + 1.2, coilRadius + 0.45, 0)
+        ]);
+        const trackLine = new THREE.Line(trackGeo, new THREE.LineDashedMaterial({ color: 0xdc2626, dashSize: 0.16, gapSize: 0.1 }));
+        trackLine.computeLineDistances();
+        activeGroup.add(trackLine);
+
+        const propArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1.6, 2.1, 0), 3.2, 0x0f766e, 0.45, 0.25);
+        activeGroup.add(propArrow);
+
+        const springMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.28 });
+        let springMesh = null;
+
+        return {
+          update(dt, t) {
+            const A = st.amplitude * 0.42;
+            const f = st.frequency;
+            const omega = 2 * Math.PI * f;
+            const k = (2 * Math.PI) / 4.4;
+            const v = omega / k;
+
+            const pts = [];
+            for (let i = 0; i <= samples; i++) {
+              const u = i / samples;
+              const x0 = startX + u * length;
+              const disp = A * Math.cos(k * (x0 - startX) - omega * t);
+              const x = x0 + disp;
+              const angle = u * turns * Math.PI * 2;
+              const y = Math.cos(angle) * coilRadius;
+              const z = Math.sin(angle) * coilRadius;
+              pts.push(new THREE.Vector3(x, y, z));
+            }
+
+            if (springMesh) {
+              springMesh.geometry.dispose();
+              activeGroup.remove(springMesh);
+            }
+            const curve = new THREE.CatmullRomCurve3(pts);
+            springMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 180, 0.055, 8, false), springMat);
+            springMesh.castShadow = true;
+            activeGroup.add(springMesh);
+
+            piston.position.set(pts[0].x - 0.18, 0, 0);
+
+            const pDisp = A * Math.cos(k * (pBaseX - startX) - omega * t);
+            pMarker.position.set(pBaseX + pDisp, coilRadius, 0);
+            pMarker.visible = st.showParticleP;
+            trackLine.visible = st.showParticleP;
+
+            const phaseOffset = (omega * t) / k;
+            let compX = startX + ((Math.PI / 2) / k + phaseOffset) % 4.4;
+            if (compX < startX + 1) compX += 4.4;
+            let rareX = compX + 2.2;
+            if (rareX > startX + length - 1) rareX -= 4.4;
+
+            const hud = [
+              { worldPos: new THREE.Vector3(0, 2.1, 0), text: 'Arah Rambat (v)', color: '#0f766e', offset: [0, -24] },
+              { worldPos: new THREE.Vector3(compX, -coilRadius - 0.15, 0), text: 'Rapatan (Compression)', color: '#b45309', offset: [0, 34] },
+              { worldPos: new THREE.Vector3(rareX, -coilRadius - 0.15, 0), text: 'Regangan (Rarefaction)', color: '#0369a1', offset: [0, 34] }
+            ];
+            if (st.showParticleP) {
+              hud.push({ worldPos: pMarker.position.clone(), text: 'Partikel P (Getar ∥ Rambat)', color: '#dc2626', offset: [0, -34] });
+            }
+            updateHudLabels(hud);
+
+            updateMetricsBar([
+              { label: 'Jenis Gelombang', value: 'Longitudinal', sub: 'Getar ∥ Rambat' },
+              { label: 'Amplitudo (s_maks)', value: `${(A * 10).toFixed(1)} cm`, sub: 'Pergeseran aksial' },
+              { label: 'Frekuensi (f)', value: `${f.toFixed(2)} Hz`, sub: `T = ${(1/f).toFixed(2)} s` },
+              { label: 'Cepat Rambat (v)', value: `${v.toFixed(2)} m/s`, sub: 'λ = 4.40 m' }
+            ]);
+          }
+        };
+      }
+
+      // Mode 3: Gelombang Permukaan Air
+      setCameraView([0, 4.4, 12.8], [0, -0.3, 0]);
+      const segX = 64, segZ = 24;
+      const waterW = 12, waterD = 5.5;
+      const waterGeo = new THREE.PlaneGeometry(waterW, waterD, segX, segZ);
+      waterGeo.rotateX(-Math.PI / 2);
+      const basePositions = waterGeo.attributes.position.array.slice();
+
+      const waterMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0d9488,
+        emissive: 0x115e59,
+        emissiveIntensity: 0.1,
+        roughness: 0.2,
+        metalness: 0.06,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.receiveShadow = true;
+      activeGroup.add(waterMesh);
+
+      const orbParticles = [];
+      const orbRings = [];
+      const orbXPositions = [-4.2, -2.1, 0, 2.1, 4.2];
+      const pGeo = new THREE.SphereGeometry(0.18, 20, 20);
+      const pMatNorm = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xb45309, emissiveIntensity: 0.25 });
+      const pMatRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.32 });
+
+      orbXPositions.forEach((ox, idx) => {
+        const isCenter = (idx === 2);
+        const sphere = new THREE.Mesh(pGeo, isCenter ? pMatRed : pMatNorm);
+        sphere.castShadow = true;
+        activeGroup.add(sphere);
+        orbParticles.push({ mesh: sphere, x0: ox, z0: 1.3 });
+
+        const ringGeo = new THREE.RingGeometry(0.95, 1.0, 40);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: isCenter ? 0xdc2626 : 0xb45309,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: isCenter ? 0.85 : 0.45
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.set(ox, 0, 1.3);
+        activeGroup.add(ring);
+        orbRings.push(ring);
+      });
+
+      const propArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1.6, 2.1, 0), 3.2, 0x0f766e, 0.45, 0.25);
+      activeGroup.add(propArrow);
+
+      return {
+        update(dt, t) {
+          const A = st.amplitude * 0.55;
+          const f = st.frequency;
+          const omega = 2 * Math.PI * f;
+          const k = (2 * Math.PI) / 4.2;
+          const v = omega / k;
+
+          const posAttr = waterGeo.attributes.position;
+          for (let i = 0; i < posAttr.count; i++) {
+            const x0 = basePositions[i * 3];
+            const z0 = basePositions[i * 3 + 2];
+            const phase = k * x0 - omega * t;
+            const dx = -A * Math.sin(phase);
+            const dy = A * Math.cos(phase);
+            posAttr.setXYZ(i, x0 + dx, dy, z0);
+          }
+          posAttr.needsUpdate = true;
+          waterGeo.computeVertexNormals();
+
+          orbParticles.forEach((op, idx) => {
+            const phase = k * op.x0 - omega * t;
+            op.mesh.position.set(op.x0 - A * Math.sin(phase), A * Math.cos(phase), op.z0);
+            op.mesh.visible = st.showParticleP;
+            orbRings[idx].visible = st.showParticleP;
+            orbRings[idx].scale.set(A, A, 1);
+          });
+
+          const hud = [
+            { worldPos: new THREE.Vector3(0, 2.1, 0), text: 'Arah Rambat Gelombang Air (v)', color: '#0f766e', offset: [0, -24] }
+          ];
+          if (st.showParticleP) {
+            hud.push({
+              worldPos: orbParticles[2].mesh.position.clone(),
+              text: 'Lintasan Melingkar (Transversal + Longitudinal)',
+              color: '#dc2626',
+              offset: [30, -40]
+            });
+          }
+          updateHudLabels(hud);
+
+          updateMetricsBar([
+            { label: 'Jenis Gelombang', value: 'Permukaan Air', sub: 'Gabungan Transv. & Long.' },
+            { label: 'Radius Orbit (A)', value: `${(A * 10).toFixed(1)} cm`, sub: 'Lintasan melingkar' },
+            { label: 'Frekuensi (f)', value: `${f.toFixed(2)} Hz`, sub: `T = ${(1/f).toFixed(2)} s` },
+            { label: 'Cepat Rambat (v)', value: `${v.toFixed(2)} m/s`, sub: 'λ = 4.20 m' }
+          ]);
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SUBMENU 16.2–16.5: GELOMBANG BERJALAN & DAYA PADA TALI
+    // -------------------------------------------------------------------------
+    function buildModule16_2() {
+      const st = appState.m16_2;
+      setCameraView([0, 3.0, 14.5], [0, 0, 0]);
+
+      const startX = -5.6;
+      const length = 11.2;
+      const N = 110;
+
+      const motorBox = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 1.8, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x2c3832, roughness: 0.45, metalness: 0.25 })
+      );
+      motorBox.position.set(startX - 1.15, -0.4, 0);
+      motorBox.castShadow = true;
+      activeGroup.add(motorBox);
+
+      const bladePivot = new THREE.Group();
+      bladePivot.position.set(startX - 0.65, 0, 0);
+      const bladeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 0.09, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.5, roughness: 0.28 })
+      );
+      bladeMesh.position.x = 0.35;
+      bladePivot.add(bladeMesh);
+      activeGroup.add(bladePivot);
+
+      const pulley = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 0.22, 28),
+        new THREE.MeshStandardMaterial({ color: 0x7c8a7e, metalness: 0.6, roughness: 0.28 })
+      );
+      pulley.rotation.x = Math.PI / 2;
+      pulley.position.set(startX + length + 0.45, -0.45, 0);
+      pulley.castShadow = true;
+      activeGroup.add(pulley);
+
+      const vertString = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 1.9, 10),
+        new THREE.MeshStandardMaterial({ color: 0x0f766e })
+      );
+      vertString.position.set(startX + length + 0.9, -1.4, 0);
+      activeGroup.add(vertString);
+
+      const weightBlock = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.9, 0.75),
+        new THREE.MeshStandardMaterial({ color: 0x3b4d44, metalness: 0.45, roughness: 0.4 })
+      );
+      weightBlock.position.set(startX + length + 0.9, -2.55, 0);
+      weightBlock.castShadow = true;
+      activeGroup.add(weightBlock);
+
+      const eqGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(startX, 0, 0), new THREE.Vector3(startX + length, 0, 0)
+      ]);
+      const eqLine = new THREE.Line(eqGeo, new THREE.LineDashedMaterial({ color: 0x6b7c72, dashSize: 0.22, gapSize: 0.14 }));
+      eqLine.computeLineDistances();
+      activeGroup.add(eqLine);
+
+      const pX = 0.2;
+      const pSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x92400e, emissiveIntensity: 0.28 })
+      );
+      pSphere.castShadow = true;
+      activeGroup.add(pSphere);
+
+      const vyArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(pX, 0, 0), 1, 0x059669, 0.3, 0.18);
+      const ayArrow = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(pX, 0, 0), 1, 0xdc2626, 0.3, 0.18);
+      activeGroup.add(vyArrow);
+      activeGroup.add(ayArrow);
+
+      const lambdaMat = new THREE.LineBasicMaterial({ color: 0x7e22ce });
+      const lambdaGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(1,0,0)]);
+      const lambdaLine = new THREE.Line(lambdaGeo, lambdaMat);
+      activeGroup.add(lambdaLine);
+
+      const ampMat = new THREE.LineBasicMaterial({ color: 0xb45309 });
+      const ampGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,1,0)]);
+      const ampLine = new THREE.Line(ampGeo, ampMat);
+      activeGroup.add(ampLine);
+
+      const points = Array.from({ length: N }, (_, i) => new THREE.Vector3(startX + (i / (N - 1)) * length, 0, 0));
+      const tubeMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.32, metalness: 0.12 });
+      let tubeMesh = null;
+
+      return {
+        update(dt, t) {
+          const A_m = st.A;
+          const f = st.f;
+          const T_tension = st.T;
+          const mu = st.mu;
+          const dir = st.direction;
+
+          const v = Math.sqrt(T_tension / mu);
+          const lambda_m = v / f;
+          const k_real = (2 * Math.PI) / lambda_m;
+          const omega_real = 2 * Math.PI * f;
+          const vyMax = omega_real * A_m;
+          const ayMax = omega_real * omega_real * A_m;
+          const power = 0.5 * mu * omega_real * omega_real * A_m * A_m * v;
+
+          const visA = A_m * 7.2;
+          const visLambda = Math.max(1.8, Math.min(8.5, (lambda_m / 20) * 4.5));
+          const kVis = (2 * Math.PI) / visLambda;
+          const omegaVis = 2 * Math.PI * (f * 0.45);
+
+          const blockScale = 0.7 + (T_tension / 200) * 0.65;
+          weightBlock.scale.set(blockScale, blockScale, blockScale);
+
+          const stringRadius = 0.045 + (mu / 0.20) * 0.075;
+
+          for (let i = 0; i < N; i++) {
+            const x = startX + (i / (N - 1)) * length;
+            const phase = kVis * (x - startX) - dir * omegaVis * t;
+            const y = visA * Math.sin(phase);
+            points[i].set(x, y, 0);
+          }
+
+          if (tubeMesh) {
+            tubeMesh.geometry.dispose();
+            activeGroup.remove(tubeMesh);
+          }
+          const curve = new THREE.CatmullRomCurve3(points);
+          tubeMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 110, stringRadius, 10, false), tubeMat);
+          tubeMesh.castShadow = true;
+          activeGroup.add(tubeMesh);
+
+          const y0 = points[0].y;
+          bladePivot.rotation.z = Math.atan2(y0, 0.7);
+
+          const phaseP = kVis * (pX - startX) - dir * omegaVis * t;
+          const yP = visA * Math.sin(phaseP);
+          pSphere.position.set(pX, yP, 0);
+
+          const vyNorm = -dir * Math.cos(phaseP);
+          const ayNorm = -Math.sin(phaseP);
+
+          vyArrow.visible = st.showVectors && Math.abs(vyNorm) > 0.06;
+          if (vyArrow.visible) {
+            vyArrow.position.set(pX - 0.15, yP, 0.15);
+            vyArrow.setDirection(new THREE.Vector3(0, vyNorm >= 0 ? 1 : -1, 0));
+            vyArrow.setLength(Math.abs(vyNorm) * 1.45 + 0.2, 0.26, 0.15);
+          }
+
+          ayArrow.visible = st.showVectors && Math.abs(ayNorm) > 0.06;
+          if (ayArrow.visible) {
+            ayArrow.position.set(pX + 0.15, yP, 0.15);
+            ayArrow.setDirection(new THREE.Vector3(0, ayNorm >= 0 ? 1 : -1, 0));
+            ayArrow.setLength(Math.abs(ayNorm) * 1.35 + 0.2, 0.26, 0.15);
+          }
+
+          lambdaLine.visible = st.showMarkers;
+          ampLine.visible = st.showMarkers;
+          let crest1X = startX + ((Math.PI / 2 + dir * omegaVis * t) / kVis);
+          while (crest1X < startX + 0.6) crest1X += visLambda;
+          while (crest1X > startX + visLambda + 0.6) crest1X -= visLambda;
+          const crest2X = crest1X + visLambda;
+
+          const hud = [];
+          if (st.showMarkers && crest2X <= startX + length - 0.3) {
+            const lp = lambdaLine.geometry.attributes.position;
+            lp.setXYZ(0, crest1X, visA + 0.45, 0);
+            lp.setXYZ(1, crest2X, visA + 0.45, 0);
+            lp.needsUpdate = true;
+            hud.push({
+              worldPos: new THREE.Vector3((crest1X + crest2X) / 2, visA + 0.45, 0),
+              text: `λ = ${lambda_m.toFixed(2)} m`,
+              color: '#7e22ce',
+              offset: [0, -24]
+            });
+
+            const ap = ampLine.geometry.attributes.position;
+            ap.setXYZ(0, crest1X, 0, 0);
+            ap.setXYZ(1, crest1X, visA, 0);
+            ap.needsUpdate = true;
+            hud.push({
+              worldPos: new THREE.Vector3(crest1X, visA * 0.5, 0),
+              text: `A = ${(A_m * 100).toFixed(0)} cm`,
+              color: '#b45309',
+              offset: [-55, 0]
+            });
+          } else {
+            lambdaLine.visible = false;
+            ampLine.visible = false;
+          }
+
+          if (st.showVectors) {
+            hud.push({
+              worldPos: pSphere.position.clone(),
+              text: 'Titik P (v_y hijau, a_y merah)',
+              color: '#059669',
+              offset: [75, -36]
+            });
+          }
+          hud.push({
+            worldPos: new THREE.Vector3(startX + length + 0.9, -2.55, 0),
+            text: `T = ${T_tension} N`,
+            color: '#3b4d44',
+            offset: [48, 12]
+          });
+          updateHudLabels(hud);
+
+          updateMetricsBar([
+            { label: 'Cepat Rambat (v)', value: `${v.toFixed(1)} m/s`, sub: 'v = √(T/μ)' },
+            { label: 'Panjang Gelombang (λ)', value: `${lambda_m.toFixed(2)} m`, sub: `k = ${k_real.toFixed(2)} rad/m` },
+            { label: 'Frekuensi Sudut (ω)', value: `${omega_real.toFixed(1)} rad/s`, sub: `T = ${(1/f).toFixed(2)} s` },
+            { label: 'v_y,maks & a_y,maks', value: `${vyMax.toFixed(2)} m/s`, sub: `a_maks = ${ayMax.toFixed(1)} m/s²` },
+            { label: 'Daya Gelombang (P)', value: `${power.toFixed(1)} W`, sub: 'P = ½μω²A²v' }
+          ]);
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SUBMENU 16.4: PEMANTULAN & TRANSMISI PULSA PADA BATAS
+    // -------------------------------------------------------------------------
+    function buildModule16_4() {
+      const st = appState.m16_4;
+      setCameraView([0, 2.8, 14.5], [0, 0.2, 0]);
+
+      const startX = -6.0;
+      const endX = 6.0;
+      const N = 130;
+      const scenario = st.scenario;
+      const isBoundaryCenter = (scenario === 'lightToHeavy' || scenario === 'heavyToLight');
+      const boundaryX = isBoundaryCenter ? 0.0 : endX;
+
+      let ringMesh = null;
+      if (scenario === 'fixed') {
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(0.55, 4.2, 1.8),
+          new THREE.MeshStandardMaterial({ color: 0x3b4d44, roughness: 0.5, metalness: 0.3 })
+        );
+        wall.position.set(endX + 0.28, 0, 0);
+        wall.castShadow = true;
+        activeGroup.add(wall);
+      } else if (scenario === 'free') {
+        const post = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.14, 4.6, 20),
+          new THREE.MeshStandardMaterial({ color: 0x7c8a7e, metalness: 0.7, roughness: 0.22 })
+        );
+        post.position.set(endX, 0, 0);
+        post.castShadow = true;
+        activeGroup.add(post);
+
+        ringMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(0.28, 0.08, 16, 32),
+          new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.55, roughness: 0.25 })
+        );
+        ringMesh.rotation.x = Math.PI / 2;
+        ringMesh.position.set(endX, 0, 0);
+        ringMesh.castShadow = true;
+        activeGroup.add(ringMesh);
+      } else {
+        const bLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -2.2, 0), new THREE.Vector3(0, 2.5, 0)]),
+          new THREE.LineDashedMaterial({ color: 0x526058, dashSize: 0.2, gapSize: 0.14 })
+        );
+        bLine.computeLineDistances();
+        activeGroup.add(bLine);
+
+        const knot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 18, 18),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+        );
+        knot.name = 'knot';
+        activeGroup.add(knot);
+      }
+
+      const eqLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(startX, 0, 0), new THREE.Vector3(endX, 0, 0)]),
+        new THREE.LineDashedMaterial({ color: 0x6b7c72, dashSize: 0.25, gapSize: 0.15 })
+      );
+      eqLine.computeLineDistances();
+      activeGroup.add(eqLine);
+
+      const matLight = new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.3, metalness: 0.12 });
+      const matHeavy = new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.42, metalness: 0.25 });
+
+      let tube1 = null, tube2 = null;
+      const gauss = (u, sigma) => Math.exp(-(u * u) / (sigma * sigma));
+
+      return {
+        update(dt) {
+          if (isPlaying && st.pulseActive) {
+            st.pulseTime += dt;
+            if (st.pulseTime > 5.8) st.pulseTime = 0;
+          }
+
+          const t = st.pulseTime;
+          const A0 = 1.45;
+          const sigma1 = 0.72;
+          const xStartPulse = -4.2;
+
+          let v1 = 3.6, v2 = 3.6, R = -1, T_amp = 0;
+          const ratio = st.massRatio;
+          if (scenario === 'fixed') {
+            v1 = 3.8; R = -1.0; T_amp = 0;
+          } else if (scenario === 'free') {
+            v1 = 3.8; R = +1.0; T_amp = 0;
+          } else if (scenario === 'lightToHeavy') {
+            v1 = 4.0;
+            v2 = v1 / Math.sqrt(ratio);
+            R = (v2 - v1) / (v2 + v1);
+            T_amp = (2 * v2) / (v2 + v1);
+          } else if (scenario === 'heavyToLight') {
+            v1 = 2.4;
+            v2 = v1 * Math.sqrt(ratio);
+            R = (v2 - v1) / (v2 + v1);
+            T_amp = (2 * v2) / (v2 + v1);
+          }
+
+          const sigma2 = sigma1 * (v2 / v1);
+          const tHit = (boundaryX - xStartPulse) / v1;
+
+          function evalY(x) {
+            if (!isBoundaryCenter) {
+              const yInc = A0 * gauss(x - (xStartPulse + v1 * t), sigma1);
+              const xImage = 2 * boundaryX - (xStartPulse + v1 * t);
+              const yRef = R * A0 * gauss(x - xImage, sigma1);
+              return yInc + yRef;
+            } else {
+              if (x <= 0) {
+                const yInc = A0 * gauss(x - (xStartPulse + v1 * t), sigma1);
+                const xImage = -(xStartPulse + v1 * t);
+                const yRef = R * A0 * gauss(x - xImage, sigma1);
+                return yInc + yRef;
+              } else {
+                const yTrans = T_amp * A0 * gauss(x - v2 * (t - tHit), sigma2);
+                return yTrans;
+              }
+            }
+          }
+
+          if (tube1) { tube1.geometry.dispose(); activeGroup.remove(tube1); tube1 = null; }
+          if (tube2) { tube2.geometry.dispose(); activeGroup.remove(tube2); tube2 = null; }
+
+          if (!isBoundaryCenter) {
+            const pts = [];
+            for (let i = 0; i < N; i++) {
+              const x = startX + (i / (N - 1)) * (endX - startX);
+              pts.push(new THREE.Vector3(x, evalY(x), 0));
+            }
+            tube1 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.085, 10, false), matLight);
+            tube1.castShadow = true;
+            activeGroup.add(tube1);
+
+            if (ringMesh) ringMesh.position.y = evalY(endX);
+          } else {
+            const halfN = Math.floor(N / 2);
+            const pts1 = [], pts2 = [];
+            for (let i = 0; i <= halfN; i++) {
+              const x = startX + (i / halfN) * (0 - startX);
+              pts1.push(new THREE.Vector3(x, evalY(x), 0));
+            }
+            for (let i = 0; i <= halfN; i++) {
+              const x = (i / halfN) * endX;
+              pts2.push(new THREE.Vector3(x, evalY(x), 0));
+            }
+            const is1Light = (scenario === 'lightToHeavy');
+            const rLight = 0.06, rHeavy = 0.135;
+            tube1 = new THREE.Mesh(
+              new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts1), 70, is1Light ? rLight : rHeavy, 10, false),
+              is1Light ? matLight : matHeavy
+            );
+            tube2 = new THREE.Mesh(
+              new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2), 70, is1Light ? rHeavy : rLight, 10, false),
+              is1Light ? matHeavy : matLight
+            );
+            tube1.castShadow = true;
+            tube2.castShadow = true;
+            activeGroup.add(tube1, tube2);
+
+            const knot = activeGroup.getObjectByName('knot');
+            if (knot) knot.position.set(0, evalY(0), 0);
+          }
+
+          const hud = [];
+          if (scenario === 'fixed') {
+            hud.push({ worldPos: new THREE.Vector3(endX, 0.8, 0), text: 'Ujung Terikat (Pantulan Terbalik)', color: '#3b4d44', offset: [-40, -35] });
+          } else if (scenario === 'free') {
+            hud.push({ worldPos: new THREE.Vector3(endX, ringMesh ? ringMesh.position.y : 0, 0), text: 'Cincin Bebas (Pantulan Tegak)', color: '#b45309', offset: [-40, -35] });
+          } else {
+            hud.push({ worldPos: new THREE.Vector3(-3.2, -1.3, 0), text: scenario === 'lightToHeavy' ? 'Tali Ringan (v₁ besar)' : 'Tali Berat (v₁ kecil)', color: '#0f766e', offset: [0, 26] });
+            hud.push({ worldPos: new THREE.Vector3(3.2, -1.3, 0), text: scenario === 'lightToHeavy' ? 'Tali Berat (v₂ kecil)' : 'Tali Ringan (v₂ besar)', color: '#1e3a2f', offset: [0, 26] });
+            hud.push({ worldPos: new THREE.Vector3(0, 1.8, 0), text: 'Batas Medium', color: '#dc2626', offset: [0, -24] });
+          }
+          updateHudLabels(hud);
+
+          const phaseText = R < 0 ? 'Terbalik (180°)' : 'Tidak Terbalik (0°)';
+          updateMetricsBar([
+            { label: 'Fase Pantul', value: phaseText, sub: `Koef. Pantul R = ${R.toFixed(2)}` },
+            { label: 'Koef. Transmisi', value: isBoundaryCenter ? T_amp.toFixed(2) : '0.00', sub: isBoundaryCenter ? 'Selalu tegak (0°)' : 'Pantulan total' },
+            { label: 'Laju Medium 1 (v₁)', value: `${(v1 * 5).toFixed(1)} m/s`, sub: 'Medium datang' },
+            { label: 'Laju Medium 2 (v₂)', value: isBoundaryCenter ? `${(v2 * 5).toFixed(1)} m/s` : '—', sub: isBoundaryCenter ? `Rasio μ = ${ratio.toFixed(1)}×` : 'Batas ujung' }
+          ]);
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SUBMENU 17.1–17.2: TEKANAN & CEPAT RAMBAT BUNYI DALAM TABUNG
+    // -------------------------------------------------------------------------
+    function buildModule17_1() {
+      const st = appState.m17_1;
+      setCameraView([0.5, 3.2, 13.8], [0, 0.2, 0]);
+
+      const tubeLen = 11.2;
+      const startX = -5.6;
+      const tubeRadius = 1.35;
+
+      // Tabung kaca silinder dengan warna tint sesuai medium (Udara, Air, Besi)
+      const tubeTint = st.medium === 'water' ? 0xdbeafe : (st.medium === 'iron' ? 0xe2e8f0 : 0xf7f8f0);
+      const glassGeo = new THREE.CylinderGeometry(tubeRadius, tubeRadius, tubeLen, 36, 1, true);
+      glassGeo.rotateZ(Math.PI / 2);
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: tubeTint,
+        roughness: 0.14,
+        metalness: 0.05,
+        transparent: true,
+        opacity: st.medium === 'iron' ? 0.18 : 0.26,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const glassTube = new THREE.Mesh(glassGeo, glassMat);
+      activeGroup.add(glassTube);
+
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x4b5c53, metalness: 0.65, roughness: 0.28 });
+      const leftRim = new THREE.Mesh(new THREE.TorusGeometry(tubeRadius, 0.06, 14, 40), rimMat);
+      leftRim.rotation.y = Math.PI / 2;
+      leftRim.position.x = startX;
+      const rightRim = leftRim.clone();
+      rightRim.position.x = startX + tubeLen;
+      activeGroup.add(leftRim, rightRim);
+
+      // Piston logam 3D di sebelah kiri
+      const pistonGroup = new THREE.Group();
+      const pistonHead = new THREE.Mesh(
+        new THREE.CylinderGeometry(tubeRadius - 0.05, tubeRadius - 0.05, 0.35, 32),
+        new THREE.MeshStandardMaterial({ color: 0x3b4d44, metalness: 0.7, roughness: 0.24 })
+      );
+      pistonHead.rotation.z = Math.PI / 2;
+      const pistonRod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 2.2, 20),
+        new THREE.MeshStandardMaterial({ color: 0x7c8a7e, metalness: 0.75, roughness: 0.22 })
+      );
+      pistonRod.rotation.z = Math.PI / 2;
+      pistonRod.position.x = -1.2;
+      pistonGroup.add(pistonHead, pistonRod);
+      activeGroup.add(pistonGroup);
+
+      // Susunan & kerapatan partikel berbeda nyata antar medium:
+      // 1. Udara (Gas): renggang & acak (210 partikel)
+      // 2. Air 25°C (Zat Cair): lebih rapat & semi-teratur (520 partikel)
+      // 3. Besi (Zat Padat): sangat rapat dalam kisi kristal 3D teratur (840 partikel)
+      const particleSeeds = [];
+      let sphereRadius = 0.085;
+
+      if (st.medium === 'air') {
+        const airCount = 210;
+        sphereRadius = 0.095;
+        for (let i = 0; i < airCount; i++) {
+          const h1 = ((i * 37 + 13) % 199) / 199;
+          const h2 = ((i * 83 + 29) % 211) / 211;
+          const h3 = ((i * 127 + 47) % 223) / 223;
+          const x0 = startX + 0.5 + h1 * (tubeLen - 0.85);
+          const r = Math.sqrt(h2) * (tubeRadius - 0.2);
+          const ang = h3 * Math.PI * 2;
+          particleSeeds.push({ x0, y0: Math.cos(ang) * r, z0: Math.sin(ang) * r });
+        }
+      } else if (st.medium === 'water') {
+        const waterCount = 520;
+        sphereRadius = 0.082;
+        for (let i = 0; i < waterCount; i++) {
+          const u = (i + 0.5) / waterCount;
+          const jitter = (((i * 53) % 29) / 29 - 0.5) * 0.09;
+          const x0 = startX + 0.45 + u * (tubeLen - 0.75) + jitter;
+          const r = Math.sqrt(((i * 73) % 97) / 97) * (tubeRadius - 0.16);
+          const ang = i * 2.39996;
+          particleSeeds.push({ x0, y0: Math.cos(ang) * r, z0: Math.sin(ang) * r });
+        }
+      } else {
+        // Besi: kisi kristal 3D padat teratur
+        sphereRadius = 0.078;
+        const layersX = 42;
+        const crossOffsets = [];
+        const stepYZ = 0.46;
+        for (let y = -1.05; y <= 1.051; y += stepYZ) {
+          for (let z = -1.05; z <= 1.051; z += stepYZ) {
+            if (y * y + z * z <= (tubeRadius - 0.18) * (tubeRadius - 0.18)) {
+              crossOffsets.push([y, z]);
+            }
+          }
+        }
+        for (let ix = 0; ix < layersX; ix++) {
+          const x0 = startX + 0.45 + (ix / (layersX - 1)) * (tubeLen - 0.75);
+          for (const [y0, z0] of crossOffsets) {
+            particleSeeds.push({ x0, y0, z0 });
+          }
+        }
+      }
+
+      const count = particleSeeds.length;
+      const pGeo = new THREE.SphereGeometry(sphereRadius, 10, 10);
+      const pMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: st.medium === 'iron' ? 0.25 : 0.38,
+        metalness: st.medium === 'iron' ? 0.45 : 0.08
+      });
+      const instanced = new THREE.InstancedMesh(pGeo, pMat, count);
+      activeGroup.add(instanced);
+
+      // Kurva 3D Pergeseran s(x,t) [hijau zamrud] dan Variasi Tekanan ΔP(x,t) [amber-oranye]
+      const curveN = 90;
+      const sCurveGeo = new THREE.BufferGeometry();
+      const pCurveGeo = new THREE.BufferGeometry();
+      const sArr = new Float32Array(curveN * 3);
+      const pArr = new Float32Array(curveN * 3);
+      sCurveGeo.setAttribute('position', new THREE.BufferAttribute(sArr, 3));
+      pCurveGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+
+      const sLine = new THREE.Line(sCurveGeo, new THREE.LineBasicMaterial({ color: 0x0f766e, linewidth: 2 }));
+      const pLine = new THREE.Line(pCurveGeo, new THREE.LineBasicMaterial({ color: 0xd97706, linewidth: 2 }));
+      const axisLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(startX + 0.4, 2.55, 0),
+          new THREE.Vector3(startX + tubeLen - 0.3, 2.55, 0)
+        ]),
+        new THREE.LineDashedMaterial({ color: 0x6b7c72, dashSize: 0.2, gapSize: 0.14 })
+      );
+      axisLine.computeLineDistances();
+      activeGroup.add(sLine, pLine, axisLine);
+
+      const dummy = new THREE.Object3D();
+      const colComp = new THREE.Color(0xd97706); // Rapatan (+ΔP): Amber/Oranye Hangat
+      const colEq   = new THREE.Color(st.medium === 'water' ? 0x0284c7 : (st.medium === 'iron' ? 0x334155 : 0x526058));
+      const colRare = new THREE.Color(st.medium === 'water' ? 0x7dd3fc : 0x38bdf8); // Regangan (−ΔP)
+      const tempColor = new THREE.Color();
+
+      return {
+        update(dt, t) {
+          const med = SOUND_MEDIA[st.medium];
+          const vSound = (st.medium === 'air')
+            ? 331 * Math.sqrt(1 + st.tempC / 273)
+            : med.vBase;
+
+          const f = st.freq;
+          const lambda = vSound / f;
+          const omegaReal = 2 * Math.PI * f;
+          const sMaxM = st.sMaxUm * 1e-6;
+          const dPMax = med.rho * vSound * omegaReal * sMaxM;
+
+          // Tampilan cepat rambat visual berbeda jelas antar medium:
+          // Udara ~343 m/s (lambat), Air ~1493 m/s (~2.5x lebih cepat), Besi ~5950 m/s (~5x lebih cepat)
+          const speedScale = st.medium === 'air' ? (vSound / 343) * 1.0 : (st.medium === 'water' ? 2.55 : 5.0);
+          const fVis = 0.55 + ((f - 100) / 900) * 0.75;
+          const vVis = 2.1 * speedScale;
+          const visLambda = Math.max(2.2, Math.min(9.5, vVis / fVis));
+          const kVis = (2 * Math.PI) / visLambda;
+          const omegaVis = 2 * Math.PI * fVis;
+
+          const mediumAmpFactor = st.medium === 'iron' ? 0.52 : (st.medium === 'water' ? 0.76 : 1.0);
+          const visS = (0.10 + (st.sMaxUm / 25) * 0.36) * mediumAmpFactor;
+
+          const pistonX = startX + 0.15 + visS * Math.cos(-omegaVis * t);
+          pistonGroup.position.set(pistonX, 0, 0);
+
+          for (let i = 0; i < count; i++) {
+            const p = particleSeeds[i];
+            const phase = kVis * (p.x0 - startX) - omegaVis * t;
+            const s = visS * Math.cos(phase);
+            const pNorm = Math.sin(phase);
+
+            dummy.position.set(p.x0 + s, p.y0, p.z0);
+            dummy.updateMatrix();
+            instanced.setMatrixAt(i, dummy.matrix);
+
+            if (pNorm >= 0) tempColor.copy(colEq).lerp(colComp, pNorm);
+            else tempColor.copy(colEq).lerp(colRare, -pNorm);
+            instanced.setColorAt(i, tempColor);
+          }
+          instanced.instanceMatrix.needsUpdate = true;
+          if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
+
+          const mode = st.curveMode;
+          const showS = (mode === 'both' || mode === 's_only');
+          const showDP = (mode === 'both' || mode === 'dp_only');
+          sLine.visible = showS;
+          pLine.visible = showDP;
+          axisLine.visible = (showS || showDP);
+
+          if (showS || showDP) {
+            const curveY0 = 2.55;
+            const curveAmp = 0.72;
+            const sPos = sLine.geometry.attributes.position;
+            const pPos = pLine.geometry.attributes.position;
+            for (let i = 0; i < curveN; i++) {
+              const x = startX + 0.4 + (i / (curveN - 1)) * (tubeLen - 0.7);
+              const phase = kVis * (x - startX) - omegaVis * t;
+              sPos.setXYZ(i, x, curveY0 + curveAmp * Math.cos(phase), 0);
+              pPos.setXYZ(i, x, curveY0 + curveAmp * Math.sin(phase), 0.05);
+            }
+            sPos.needsUpdate = true;
+            pPos.needsUpdate = true;
+          }
+
+          const medStructureDesc = st.medium === 'air' ? 'Gas (Renggang)' : (st.medium === 'water' ? 'Cair (Rapat)' : 'Padat (Kisi Kristal)');
+          const hud = [
+            { worldPos: new THREE.Vector3(pistonX, -tubeRadius - 0.1, 0), text: `Piston • ${medStructureDesc}`, color: '#3b4d44', offset: [-10, 32] }
+          ];
+          if (mode === 'both') {
+            hud.push({ worldPos: new THREE.Vector3(-2.1, 3.25, 0), text: 's(x,t) = s_maks cos(kx−ωt)', color: '#0f766e', offset: [-30, -24] });
+            hud.push({ worldPos: new THREE.Vector3(2.4, 3.25, 0), text: 'ΔP(x,t) = ΔP_maks sin(kx−ωt) [beda 90°]', color: '#b45309', offset: [30, -24] });
+          } else if (mode === 's_only') {
+            hud.push({ worldPos: new THREE.Vector3(0, 3.25, 0), text: 'Fungsi Pergeseran: s(x,t) = s_maks cos(kx−ωt)', color: '#0f766e', offset: [0, -24] });
+          } else if (mode === 'dp_only') {
+            hud.push({ worldPos: new THREE.Vector3(0, 3.25, 0), text: 'Fungsi Tekanan: ΔP(x,t) = ΔP_maks sin(kx−ωt)', color: '#b45309', offset: [0, -24] });
+          } else {
+            hud.push({ worldPos: new THREE.Vector3(0, tubeRadius + 0.1, 0), text: 'Amber: Rapatan (+ΔP) • Biru: Regangan (−ΔP)', color: '#b45309', offset: [0, -28] });
+          }
+          updateHudLabels(hud);
+
+          updateMetricsBar([
+            { label: 'Cepat Rambat (v)', value: `${vSound.toFixed(1)} m/s`, sub: st.medium === 'air' ? `Udara (${st.tempC}°C)` : med.name },
+            { label: 'Panjang Gelombang (λ)', value: `${lambda.toFixed(2)} m`, sub: `f = ${f} Hz` },
+            { label: 'Amplitudo Tekanan', value: dPMax >= 1000 ? `${(dPMax/1000).toFixed(2)} kPa` : `${dPMax.toFixed(2)} Pa`, sub: 'ΔP_maks = ρvωs_maks' },
+            { label: 'Massa Jenis (ρ)', value: `${med.rho} kg/m³`, sub: medStructureDesc }
+          ]);
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SUBMENU 17.3: INTENSITAS & GELOMBANG BOLA (HUKUM KUADRAT TERBALIK)
+    // -------------------------------------------------------------------------
+    function buildModule17_3() {
+      const st = appState.m17_3;
+      setCameraView([4.5, 5.2, 14.5], [1.5, 0, 0]);
+
+      const srcPos = new THREE.Vector3(-3.5, 0, 0);
+      const sourceCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 28, 28),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xb91c1c, emissiveIntensity: 0.4, roughness: 0.25 })
+      );
+      sourceCore.position.copy(srcPos);
+      sourceCore.castShadow = true;
+      activeGroup.add(sourceCore);
+
+      // Kulit bola muka gelombang bernuansa hijau-toska lembut
+      const numShells = 6;
+      const shells = [];
+      for (let i = 0; i < numShells; i++) {
+        const sMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 32, 24),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x0d9488,
+            transparent: true,
+            opacity: 0.16,
+            roughness: 0.22,
+            side: THREE.FrontSide,
+            depthWrite: false
+          })
+        );
+        sMesh.position.copy(srcPos);
+        activeGroup.add(sMesh);
+        shells.push(sMesh);
+      }
+
+      const raysGroup = new THREE.Group();
+      raysGroup.position.copy(srcPos);
+      const rayDirs = [
+        [1, 0, 0], [0.85, 0.52, 0], [0.85, -0.52, 0],
+        [0.85, 0, 0.52], [0.85, 0, -0.52],
+        [-1, 0, 0], [0, 1, 0], [0, -1, 0]
+      ];
+      rayDirs.forEach(d => {
+        const dir = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+        const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0,0,0), 6.2, 0x0f766e, 0.4, 0.2);
+        raysGroup.add(arrow);
+      });
+      activeGroup.add(raysGroup);
+
+      // Kerucut Luas Penampang 1/r² (Amber keemasan hangat)
+      const patchMat = new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.36, side: THREE.DoubleSide });
+      const patch1 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), patchMat);
+      patch1.rotation.y = Math.PI / 2;
+      const patch2 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), patchMat);
+      patch2.rotation.y = Math.PI / 2;
+      activeGroup.add(patch1, patch2);
+
+      const beamLineGeo = new THREE.BufferGeometry();
+      beamLineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
+      const beamLines = new THREE.LineSegments(beamLineGeo, new THREE.LineBasicMaterial({ color: 0xb45309, transparent: true, opacity: 0.72 }));
+      activeGroup.add(beamLines);
+
+      const obsGroup = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.3, 1.15, 20),
+        new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4 })
+      );
+      body.position.y = -0.35;
+      body.castShadow = true;
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 20, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.4 })
+      );
+      head.position.y = 0.48;
+      head.castShadow = true;
+      obsGroup.add(body, head);
+      activeGroup.add(obsGroup);
+
+      return {
+        update(dt, t) {
+          const P_avg = st.powerAvg;
+          const r = st.distanceR;
+
+          const I = P_avg / (4 * Math.PI * r * r);
+          const I0 = 1e-12;
+          const beta = 10 * Math.log10(Math.max(I / I0, 1e-15));
+          const dPMax = Math.sqrt(2 * 1.20 * 343 * I);
+
+          const pulse = 1 + 0.14 * Math.sin(t * 7.0) * Math.min(1.5, Math.log10(P_avg + 10));
+          sourceCore.scale.setScalar(pulse);
+
+          const maxR = 8.2;
+          for (let i = 0; i < numShells; i++) {
+            const rad = ((t * 2.1 + (i * maxR) / numShells) % maxR) + 0.45;
+            shells[i].scale.setScalar(rad);
+            shells[i].material.opacity = Math.max(0.02, 0.22 * (1 - rad / (maxR + 0.6)));
+          }
+
+          raysGroup.visible = st.showRays;
+
+          const visR = 1.6 + ((r - 1) / 49) * 6.8;
+          obsGroup.position.set(srcPos.x + visR, 0, 0);
+
+          const r1Vis = Math.min(2.2, visR * 0.48);
+          const s1 = r1Vis * 0.36;
+          const s2 = visR * 0.36;
+          patch1.position.set(srcPos.x + r1Vis, 0, 0);
+          patch1.scale.set(s1, s1, 1);
+          patch2.position.set(srcPos.x + visR, 0, 0);
+          patch2.scale.set(s2, s2, 1);
+
+          const bp = beamLineGeo.attributes.position;
+          const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+          corners.forEach((c, idx) => {
+            bp.setXYZ(idx * 2, srcPos.x, 0, 0);
+            bp.setXYZ(idx * 2 + 1, srcPos.x + visR, c[0] * s2 * 0.5, c[1] * s2 * 0.5);
+          });
+          bp.needsUpdate = true;
+
+          let levelCat = 'Tenang';
+          if (beta >= 120) levelCat = 'Ambang Nyeri (≥120 dB)';
+          else if (beta >= 90) levelCat = 'Bising Tinggi (>90 dB)';
+          else if (beta >= 60) levelCat = 'Percakapan / Lalu Lintas';
+          else if (beta >= 30) levelCat = 'Bisikan / Sunyi';
+
+          updateHudLabels([
+            { worldPos: srcPos.clone(), text: `Sumber (P = ${P_avg.toFixed(1)} W)`, color: '#dc2626', offset: [-30, -45] },
+            { worldPos: new THREE.Vector3(srcPos.x + visR, 0.9, 0), text: `Pengamat (r = ${r.toFixed(1)} m • ${beta.toFixed(1)} dB)`, color: '#0f766e', offset: [20, -35] },
+            { worldPos: new THREE.Vector3(srcPos.x + visR * 0.72, -s2 * 0.45, 0), text: 'Luas A ∝ r² → I ∝ 1/r²', color: '#b45309', offset: [0, 32] }
+          ]);
+
+          updateMetricsBar([
+            { label: 'Intensitas (I)', value: I >= 0.01 ? `${I.toFixed(3)} W/m²` : `${I.toExponential(2)} W/m²`, sub: 'I = P_avg / (4πr²)' },
+            { label: 'Taraf Intensitas (β)', value: `${beta.toFixed(1)} dB`, sub: levelCat },
+            { label: 'Jarak Pengamat (r)', value: `${r.toFixed(1)} m`, sub: `Luas Bola = ${(4*Math.PI*r*r).toFixed(0)} m²` },
+            { label: 'Amplitudo Tekanan', value: `${dPMax.toFixed(3)} Pa`, sub: 'ΔP_maks = √(2ρvI)' }
+          ]);
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SUBMENU 17.4: EFEK DOPPLER & GELOMBANG KEJUT (MACH CONE)
+    // -------------------------------------------------------------------------
+    function buildModule17_4() {
+      const st = appState.m17_4;
+      setCameraView([0, 8.5, 13.5], [0, 0, 0]);
+
+      const pathLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-12, 0, 0), new THREE.Vector3(12, 0, 0)]),
+        new THREE.LineDashedMaterial({ color: 0x6b7c72, dashSize: 0.3, gapSize: 0.2 })
+      );
+      pathLine.computeLineDistances();
+      activeGroup.add(pathLine);
+
+      // Model Pesawat Jet 3D
+      const jetGroup = new THREE.Group();
+      const fuselage = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 1.5, 20),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4, roughness: 0.25 })
+      );
+      fuselage.rotation.z = -Math.PI / 2;
+      fuselage.castShadow = true;
+      const wing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.06, 1.65),
+        new THREE.MeshStandardMaterial({ color: 0x2c3832, metalness: 0.45, roughness: 0.3 })
+      );
+      wing.position.x = -0.15;
+      wing.castShadow = true;
+      const tail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.45, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c })
+      );
+      tail.position.set(-0.6, 0.2, 0);
+      jetGroup.add(fuselage, wing, tail);
+      activeGroup.add(jetGroup);
+
+      function makeObserver(color) {
+        const g = new THREE.Group();
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.9, 16), new THREE.MeshStandardMaterial({ color }));
+        b.position.y = -0.35;
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfdba74 }));
+        h.position.y = 0.3;
+        g.add(b, h);
+        return g;
+      }
+      const obsFront = makeObserver(0x059669);
+      obsFront.position.set(7.2, 0, 1.5);
+      const obsBack = makeObserver(0x7e22ce);
+      obsBack.position.set(-7.2, 0, 1.5);
+      activeGroup.add(obsFront, obsBack);
+
+      // Panah indikator kecepatan pengamat v_O
+      const obsFrontArrow = new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(7.2, 0.85, 1.5), 1.0, 0x059669, 0.28, 0.18);
+      const obsBackArrow  = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-7.2, 0.85, 1.5), 1.0, 0x7e22ce, 0.28, 0.18);
+      activeGroup.add(obsFrontArrow, obsBackArrow);
+
+      // Pool muka gelombang 3D
+      const wavePool = [];
+      const maxWaves = 28;
+      const ringGeo = new THREE.TorusGeometry(1, 0.034, 12, 56);
+      const sphereGeo = new THREE.SphereGeometry(1, 24, 18);
+
+      for (let i = 0; i < maxWaves; i++) {
+        const grp = new THREE.Group();
+        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x0f766e, transparent: true, opacity: 0.8 }));
+        ring.rotation.x = Math.PI / 2;
+        const sph = new THREE.Mesh(sphereGeo, new THREE.MeshPhysicalMaterial({
+          color: 0x14b8a6, transparent: true, opacity: 0.07, depthWrite: false
+        }));
+        grp.add(ring, sph);
+        grp.visible = false;
+        activeGroup.add(grp);
+        wavePool.push({ grp, ring, sph, active: false, x0: 0, birthTime: 0 });
+      }
+
+      // Kerucut Gelombang Kejut 3D (Mach Cone)
+      const coneMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd97706,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.32,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      let machCone = null;
+
+      let localTime = 0;
+      let emitTimer = 0;
+      let sourceX = -6.5;
+      let obsFrontX = 7.2;
+      let obsBackX = -7.2;
+
+      function resetWaves() {
+        sourceX = (st.vS > 0) ? -6.5 : 0;
+        obsFrontX = 7.2;
+        obsBackX = -7.2;
+        localTime = 0;
+        emitTimer = 0;
+        wavePool.forEach(w => { w.active = false; w.grp.visible = false; });
+      }
+
+      return {
+        update(dt) {
+          const vSound = 343;
+          const vS = st.vS;
+          const vO = st.vO;
+          const fSrc = st.fSource;
+          const mach = vS / vSound;
+
+          const vWaveVis = 2.6;
+          const vSrcVis = vWaveVis * mach;
+          const vObsVis = vWaveVis * (vO / vSound); // (+) mendekati sumber, (−) menjauhi sumber
+
+          if (isPlaying) {
+            localTime += dt;
+            if (vS > 0) {
+              sourceX += vSrcVis * dt;
+              if (sourceX > 8.2) resetWaves();
+            } else {
+              sourceX = 0;
+            }
+
+            // Gerakkan kedua pengamat sesuai vO:
+            // Pengamat Depan (kanan): mendekati sumber -> ke kiri (-x), menjauhi -> ke kanan (+x)
+            // Pengamat Belakang (kiri): mendekati sumber -> ke kanan (+x), menjauhi -> ke kiri (-x)
+            if (vO !== 0) {
+              obsFrontX -= vObsVis * dt;
+              obsBackX  += vObsVis * dt;
+
+              if (obsFrontX < 1.2) obsFrontX = 9.5;
+              else if (obsFrontX > 10.2) obsFrontX = 2.2;
+
+              if (obsBackX > -1.2) obsBackX = -9.5;
+              else if (obsBackX < -10.2) obsBackX = -2.2;
+            } else {
+              obsFrontX = 7.2;
+              obsBackX = -7.2;
+            }
+
+            const emitInterval = 0.32;
+            emitTimer += dt;
+            if (emitTimer >= emitInterval) {
+              emitTimer -= emitInterval;
+              const slot = wavePool.find(w => !w.active);
+              if (slot) {
+                slot.active = true;
+                slot.x0 = sourceX;
+                slot.birthTime = localTime;
+                slot.grp.position.set(sourceX, 0, 0);
+                slot.grp.visible = true;
+              }
+            }
+          }
+
+          jetGroup.position.set(sourceX, 0, 0);
+          obsFront.position.set(obsFrontX, 0, 1.5);
+          obsBack.position.set(obsBackX, 0, 1.5);
+
+          // Update panah arah gerak pengamat jika vO != 0
+          const showObsArrows = Math.abs(vO) >= 5;
+          obsFrontArrow.visible = showObsArrows;
+          obsBackArrow.visible = showObsArrows;
+          if (showObsArrows) {
+            const arrowLen = 0.45 + (Math.abs(vO) / 150) * 0.95;
+            obsFrontArrow.position.set(obsFrontX, 0.85, 1.5);
+            obsFrontArrow.setDirection(new THREE.Vector3(vO > 0 ? -1 : 1, 0, 0));
+            obsFrontArrow.setLength(arrowLen, 0.25, 0.16);
+
+            obsBackArrow.position.set(obsBackX, 0.85, 1.5);
+            obsBackArrow.setDirection(new THREE.Vector3(vO > 0 ? 1 : -1, 0, 0));
+            obsBackArrow.setLength(arrowLen, 0.25, 0.16);
+          }
+
+          for (const w of wavePool) {
+            if (!w.active) continue;
+            const age = localTime - w.birthTime;
+            const rad = age * vWaveVis;
+            if (rad > 11.5) {
+              w.active = false;
+              w.grp.visible = false;
+            } else {
+              w.grp.scale.setScalar(Math.max(0.05, rad));
+              const fade = Math.max(0.05, 1 - rad / 11.5);
+              w.ring.material.opacity = fade * 0.88;
+              w.sph.material.opacity = fade * 0.08;
+            }
+          }
+
+          if (machCone) {
+            machCone.geometry.dispose();
+            activeGroup.remove(machCone);
+            machCone = null;
+          }
+          let machAngleDeg = null;
+          if (mach > 1.01) {
+            const theta = Math.asin(1 / mach);
+            machAngleDeg = (theta * 180) / Math.PI;
+            const coneLen = Math.min(10.5, Math.max(2.5, (sourceX + 7.5)));
+            const coneRad = coneLen * Math.tan(theta);
+            const cGeo = new THREE.ConeGeometry(coneRad, coneLen, 40, 1, true);
+            cGeo.rotateZ(-Math.PI / 2);
+            cGeo.translate(-coneLen / 2, 0, 0);
+            machCone = new THREE.Mesh(cGeo, coneMat);
+            machCone.position.set(sourceX + 0.65, 0, 0);
+            activeGroup.add(machCone);
+          }
+
+          const fFront = (vS < vSound) ? ((vSound + vO) / (vSound - vS)) * fSrc : null;
+          const fBack  = ((vSound + vO) / (vSound + vS)) * fSrc;
+
+          const hud = [
+            { worldPos: new THREE.Vector3(sourceX, 0.7, 0), text: `Sumber (Mach ${mach.toFixed(2)})`, color: '#dc2626', offset: [0, -34] },
+            { worldPos: obsFront.position.clone().add(new THREE.Vector3(0, 0.5, 0)), text: fFront ? `Depan: ${fFront.toFixed(0)} Hz` : 'Depan: Sonic Boom!', color: '#059669', offset: [0, -32] },
+            { worldPos: obsBack.position.clone().add(new THREE.Vector3(0, 0.5, 0)), text: `Belakang: ${fBack.toFixed(0)} Hz`, color: '#7e22ce', offset: [0, -32] }
+          ];
+          if (machAngleDeg !== null) {
+            hud.push({
+              worldPos: new THREE.Vector3(sourceX - 2.2, 1.4, 0),
+              text: `Kerucut Mach (θ = ${machAngleDeg.toFixed(1)}°)`,
+              color: '#b45309',
+              offset: [-20, -30]
+            });
+          }
+          updateHudLabels(hud);
+
+          const regime = mach < 0.99 ? 'Subsonik (v_S < v)' : (mach <= 1.02 ? 'Sonik (Mach 1)' : 'Supersonik (Gelombang Kejut)');
+          updateMetricsBar([
+            { label: 'Bilangan Mach (M)', value: `M = ${mach.toFixed(2)}`, sub: regime },
+            { label: 'Frekuensi Depan (f\')', value: fFront ? `${fFront.toFixed(1)} Hz` : 'Gelombang Kejut', sub: fFront ? 'Muka gelombang merapat' : 'v_S ≥ v (Sonic Boom)' },
+            { label: 'Frekuensi Belakang', value: `${fBack.toFixed(1)} Hz`, sub: 'Muka gelombang merenggang' },
+            { label: 'Sudut Mach (θ)', value: machAngleDeg !== null ? `${machAngleDeg.toFixed(1)}°` : '—', sub: machAngleDeg !== null ? 'sin θ = v / v_S' : 'Aktif jika M > 1' }
+          ]);
+        }
+      };
+    }
+
+    // =========================================================================
+    // 5. RENDER UI DINAMIS: SUBMENU, PANEL KONTROL KIRI, KONSEP KANAN, METRIK
+    // =========================================================================
+    function renderTopNav() {
+      const t16 = document.getElementById('tab-ch16');
+      const t17 = document.getElementById('tab-ch17');
+      const activeCls = 'bg-[#fcfbf7] text-teal-800 shadow-xs border border-[#d4d8ca]';
+      const inactiveCls = 'text-[#526058] hover:text-[#1c2621] border border-transparent';
+
+      t16.className = `px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 cursor-pointer ${currentChapter === 16 ? activeCls : inactiveCls}`;
+      t17.className = `px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 cursor-pointer ${currentChapter === 17 ? activeCls : inactiveCls}`;
+
+      const subBar = document.getElementById('submenu-bar');
+      subBar.innerHTML = CHAPTER_MODULES[currentChapter].map(m => {
+        const isAct = (m.id === currentModule);
+        return `
+          <button onclick="selectModule('${m.id}')"
+            class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+              isAct
+                ? 'bg-teal-700 text-[#fcfbf7] border-teal-700 shadow-xs'
+                : 'bg-[#fcfbf7] text-[#45544c] border-[#d5d8ca] hover:border-teal-600 hover:text-teal-800'
+            }">
+            ${m.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderLeftControls() {
+      const c = document.getElementById('controls-container');
+      let html = '';
+
+      if (currentModule === '16.1') {
+        const s = appState.m16_1;
+        html = `
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-[#2a3630]">Mode Gelombang 3D</label>
+            <div class="grid grid-cols-1 gap-1.5">
+              ${[
+                ['transverse', '🌊 Transversal (Tali 3D)'],
+                ['longitudinal', '🌀 Longitudinal (Pegas Spiral)'],
+                ['water', '💧 Gelombang Permukaan Air']
+              ].map(([val, lbl]) => `
+                <button onclick="set16_1Mode('${val}')"
+                  class="text-left px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                    s.mode === val
+                      ? 'bg-[#e6f2ef] border-teal-600 text-teal-900'
+                      : 'bg-[#fcfbf7] border-[#d5d8ca] text-[#45544c] hover:bg-[#f2f4ec]'
+                  }">
+                  ${lbl}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          ${sliderHTML('Amplitudo (A)', 'ctrl-161-amp', 0.2, 1.5, 0.05, s.amplitude, `${(s.amplitude * 10).toFixed(1)} cm`, "appState.m16_1.amplitude = parseFloat(this.value)")}
+          ${sliderHTML('Frekuensi (f)', 'ctrl-161-freq', 0.3, 2.0, 0.05, s.frequency, `${s.frequency.toFixed(2)} Hz`, "appState.m16_1.frequency = parseFloat(this.value)")}
+          ${sliderHTML('Kecepatan Simulasi', 'ctrl-161-spd', 0.2, 2.0, 0.1, s.simSpeed, `${s.simSpeed.toFixed(1)}×`, "appState.m16_1.simSpeed = parseFloat(this.value)")}
+
+          <label class="flex items-center gap-2.5 pt-1 cursor-pointer">
+            <input type="checkbox" ${s.showParticleP ? 'checked' : ''} onchange="appState.m16_1.showParticleP = this.checked"
+              class="w-4 h-4 rounded accent-teal-700 cursor-pointer" />
+            <span class="text-xs font-medium text-[#2a3630]">Tampilkan Partikel Acuan P &amp; Lintasan</span>
+          </label>
+        `;
+      } else if (currentModule === '16.2') {
+        const s = appState.m16_2;
+        html = `
+          ${sliderHTML('Amplitudo (A)', 'ctrl-162-A', 0.02, 0.25, 0.01, s.A, `${s.A.toFixed(2)} m`, "appState.m16_2.A = parseFloat(this.value)")}
+          ${sliderHTML('Frekuensi (f)', 'ctrl-162-f', 0.5, 5.0, 0.1, s.f, `${s.f.toFixed(1)} Hz`, "appState.m16_2.f = parseFloat(this.value)")}
+          ${sliderHTML('Tegangan Tali (T)', 'ctrl-162-T', 10, 200, 5, s.T, `${s.T} N`, "appState.m16_2.T = parseFloat(this.value)")}
+          ${sliderHTML('Rapat Massa Linear (μ)', 'ctrl-162-mu', 0.01, 0.20, 0.005, s.mu, `${s.mu.toFixed(3)} kg/m`, "appState.m16_2.mu = parseFloat(this.value)")}
+
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-[#2a3630]">Arah Rambat Gelombang</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="appState.m16_2.direction = 1; renderLeftControls();"
+                class="py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${s.direction === 1 ? 'bg-[#e6f2ef] border-teal-600 text-teal-900' : 'bg-[#fcfbf7] border-[#d5d8ca] text-[#45544c]'}">
+                Ke Kanan (+x)
+              </button>
+              <button onclick="appState.m16_2.direction = -1; renderLeftControls();"
+                class="py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${s.direction === -1 ? 'bg-[#e6f2ef] border-teal-600 text-teal-900' : 'bg-[#fcfbf7] border-[#d5d8ca] text-[#45544c]'}">
+                Ke Kiri (−x)
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-1 border-t border-[#e5e7dc]">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" ${s.showVectors ? 'checked' : ''} onchange="appState.m16_2.showVectors = this.checked"
+                class="w-4 h-4 rounded accent-teal-700 cursor-pointer" />
+              <span class="text-xs font-medium text-[#2a3630]">Vektor v<sub>y</sub> &amp; a<sub>y</sub> pada Titik P</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" ${s.showMarkers ? 'checked' : ''} onchange="appState.m16_2.showMarkers = this.checked"
+                class="w-4 h-4 rounded accent-teal-700 cursor-pointer" />
+              <span class="text-xs font-medium text-[#2a3630]">Penanda λ &amp; A</span>
+            </label>
+          </div>
+        `;
+      } else if (currentModule === '16.4') {
+        const s = appState.m16_4;
+        const isTrans = (s.scenario === 'lightToHeavy' || s.scenario === 'heavyToLight');
+        html = `
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-[#2a3630]">Skenario Batas Medium</label>
+            <div class="grid grid-cols-1 gap-1.5">
+              ${[
+                ['fixed', '1. Ujung Terikat (Fixed End)'],
+                ['free', '2. Ujung Bebas (Cincin pada Tiang)'],
+                ['lightToHeavy', '3. Tali Ringan → Tali Berat'],
+                ['heavyToLight', '4. Tali Berat → Tali Ringan']
+              ].map(([val, lbl]) => `
+                <button onclick="set16_4Scenario('${val}')"
+                  class="text-left px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                    s.scenario === val
+                      ? 'bg-[#e6f2ef] border-teal-600 text-teal-900'
+                      : 'bg-[#fcfbf7] border-[#d5d8ca] text-[#45544c] hover:bg-[#f2f4ec]'
+                  }">
+                  ${lbl}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <button onclick="triggerSinglePulse()"
+            class="w-full py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-[#fcfbf7] text-xs font-bold shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span>⚡</span> Kirim Pulsa Tunggal
+          </button>
+
+          ${isTrans ? sliderHTML('Rasio Rapat Massa (μ_berat / μ_ringan)', 'ctrl-164-ratio', 2.0, 9.0, 0.5, s.massRatio, `${s.massRatio.toFixed(1)}×`, "appState.m16_4.massRatio = parseFloat(this.value)") : `
+            <div class="p-2.5 rounded-lg bg-[#f3f4eb] border border-[#dcded2] text-[11px] text-[#526058]">
+              Pilih skenario <strong>Tali Ringan ↔ Berat</strong> untuk mengatur rasio rapat massa linear antar medium.
+            </div>
+          `}
+        `;
+      } else if (currentModule === '17.1') {
+        const s = appState.m17_1;
+        const isAir = (s.medium === 'air');
+        html = `
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-[#2a3630]">Medium Rambat Bunyi</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              ${[
+                ['air', 'Udara'],
+                ['water', 'Air 25°C'],
+                ['iron', 'Besi']
+              ].map(([val, lbl]) => `
+                <button onclick="appState.m17_1.medium='${val}'; loadCurrentModule();"
+                  class="py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                    s.medium === val
+                      ? 'bg-[#e6f2ef] border-teal-600 text-teal-900'
+                      : 'bg-[#fcfbf7] border-[#d5d8ca] text-[#45544c] hover:bg-[#f2f4ec]'
+                  }">
+                  ${lbl}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="${isAir ? '' : 'opacity-50'}">
+            ${sliderHTML('Suhu Udara (T_C)', 'ctrl-171-temp', -20, 50, 1, s.tempC, `${s.tempC} °C`, "appState.m17_1.tempC = parseFloat(this.value)", !isAir)}
+          </div>
+          ${sliderHTML('Frekuensi (f)', 'ctrl-171-f', 100, 1000, 10, s.freq, `${s.freq} Hz`, "appState.m17_1.freq = parseFloat(this.value)")}
+          ${sliderHTML('Amplitudo Pergeseran (s_maks)', 'ctrl-171-s', 2, 25, 1, s.sMaxUm, `${s.sMaxUm} μm`, "appState.m17_1.sMaxUm = parseFloat(this.value)")}
+
+          <div class="space-y-1.5 pt-1 border-t border-[#e5e7dc]">
+            <label class="block text-xs font-semibold text-[#2a3630]">Tampilan Kurva Gelombang</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${[
+                ['both', 'Keduanya (s & ΔP)'],
+                ['s_only', 'Fungsi s(x,t) Saja'],
+                ['dp_only', 'Fungsi ΔP(x,t) Saja'],
+                ['none', 'Sembunyikan']
+              ].map(([val, lbl]) => `
+                <button onclick="appState.m17_1.curveMode='${val}'; renderLeftControls();"
+                  class="px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                    s.curveMode === val
+                      ? 'bg-[#e6f2ef] border-teal-600 text-teal-900'
+                      : 'bg-[#fcfbf7] border-[#d5d8ca] text-[#45544c] hover:bg-[#f2f4ec]'
+                  }">
+                  ${lbl}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (currentModule === '17.3') {
+        const s = appState.m17_3;
+        html = `
+          ${sliderHTML('Daya Rata-rata Sumber (P_avg)', 'ctrl-173-P', 0.1, 100, 0.1, s.powerAvg, `${s.powerAvg.toFixed(1)} W`, "appState.m17_3.powerAvg = parseFloat(this.value)")}
+          ${sliderHTML('Jarak Pengamat (r)', 'ctrl-173-r', 1, 50, 0.5, s.distanceR, `${s.distanceR.toFixed(1)} m`, "appState.m17_3.distanceR = parseFloat(this.value)")}
+
+          <label class="flex items-center gap-2.5 pt-1 cursor-pointer">
+            <input type="checkbox" ${s.showRays ? 'checked' : ''} onchange="appState.m17_3.showRays = this.checked"
+              class="w-4 h-4 rounded accent-teal-700 cursor-pointer" />
+            <span class="text-xs font-medium text-[#2a3630]">Tampilkan Sinar Gelombang (Rays)</span>
+          </label>
+        `;
+      } else if (currentModule === '17.4') {
+        const s = appState.m17_4;
+        html = `
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-semibold text-[#2a3630]">Kecepatan Sumber (v<sub>S</sub>)</span>
+              <span id="val-ctrl-174-vs" class="font-mono-num font-bold text-teal-800">${s.vS} m/s</span>
+            </div>
+            <input type="range" id="ctrl-174-vs" min="0" max="600" step="1" value="${s.vS}"
+              oninput="appState.m17_4.vS = parseFloat(this.value); document.getElementById('val-ctrl-174-vs').textContent = this.value + ' m/s';" />
+            <div class="relative h-4 text-[10px] text-[#526058]">
+              <span class="absolute left-0">0</span>
+              <span class="absolute font-bold text-amber-700" style="left: 57.1%; transform: translateX(-50%);">▲ Mach 1 (343)</span>
+              <span class="absolute right-0">600</span>
+            </div>
+          </div>
+
+          ${sliderHTML('Kecepatan Pengamat (v_O)', 'ctrl-174-vo', -150, 150, 5, s.vO, `${s.vO >= 0 ? '+' : ''}${s.vO} m/s`, "appState.m17_4.vO = parseFloat(this.value)")}
+          <p class="text-[10px] text-[#5c6b62] -mt-2">(+) mendekati sumber • (−) menjauhi sumber</p>
+
+          ${sliderHTML('Frekuensi Sumber (f)', 'ctrl-174-f', 200, 1000, 10, s.fSource, `${s.fSource} Hz`, "appState.m17_4.fSource = parseFloat(this.value)")}
+
+          <div class="space-y-1.5 pt-2 border-t border-[#e5e7dc]">
+            <span class="block text-xs font-semibold text-[#2a3630]">Preset Cepat</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="setDopplerPreset(0, 0)" class="px-2 py-1.5 rounded-lg bg-[#ebeae0] hover:bg-[#e6f2ef] hover:text-teal-900 border border-[#d2d5c7] text-[11px] font-semibold cursor-pointer">Sumber Diam</button>
+              <button onclick="setDopplerPreset(170, 0)" class="px-2 py-1.5 rounded-lg bg-[#ebeae0] hover:bg-[#e6f2ef] hover:text-teal-900 border border-[#d2d5c7] text-[11px] font-semibold cursor-pointer">Mendekat (Subsonik)</button>
+              <button onclick="setDopplerPreset(343, 0)" class="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/80 text-[11px] font-semibold cursor-pointer">Mach 1 (Sonik)</button>
+              <button onclick="setDopplerPreset(515, 0)" class="px-2 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-300/80 text-[11px] font-semibold cursor-pointer">Supersonik (Mach 1.5)</button>
+            </div>
+          </div>
+        `;
+      }
+
+      c.innerHTML = html;
+    }
+
+    function sliderHTML(label, id, min, max, step, val, formattedVal, onInputCode, disabled = false) {
+      return `
+        <div class="space-y-1.5">
+          <div class="flex justify-between items-center text-xs">
+            <label for="${id}" class="font-semibold text-[#2a3630]">${label}</label>
+            <span id="val-${id}" class="font-mono-num font-bold text-teal-800">${formattedVal}</span>
+          </div>
+          <input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" ${disabled ? 'disabled' : ''}
+            oninput="${onInputCode}; updateSliderLabel('${id}', this.value);" />
+        </div>
+      `;
+    }
+
+    function updateSliderLabel(id, val) {
+      const el = document.getElementById('val-' + id);
+      if (!el) return;
+      const v = parseFloat(val);
+      if (id === 'ctrl-161-amp') el.textContent = `${(v * 10).toFixed(1)} cm`;
+      else if (id === 'ctrl-161-freq') el.textContent = `${v.toFixed(2)} Hz`;
+      else if (id === 'ctrl-161-spd') el.textContent = `${v.toFixed(1)}×`;
+      else if (id === 'ctrl-162-A') el.textContent = `${v.toFixed(2)} m`;
+      else if (id === 'ctrl-162-f') el.textContent = `${v.toFixed(1)} Hz`;
+      else if (id === 'ctrl-162-T') el.textContent = `${v} N`;
+      else if (id === 'ctrl-162-mu') el.textContent = `${v.toFixed(3)} kg/m`;
+      else if (id === 'ctrl-164-ratio') el.textContent = `${v.toFixed(1)}×`;
+      else if (id === 'ctrl-171-temp') el.textContent = `${v} °C`;
+      else if (id === 'ctrl-171-f') el.textContent = `${v} Hz`;
+      else if (id === 'ctrl-171-s') el.textContent = `${v} μm`;
+      else if (id === 'ctrl-173-P') el.textContent = `${v.toFixed(1)} W`;
+      else if (id === 'ctrl-173-r') el.textContent = `${v.toFixed(1)} m`;
+      else if (id === 'ctrl-174-vo') el.textContent = `${v >= 0 ? '+' : ''}${v} m/s`;
+      else if (id === 'ctrl-174-f') el.textContent = `${v} Hz`;
+    }
+
+    function renderRightConcept() {
+      const box = document.getElementById('concept-container');
+      const concepts = {
+        '16.1': `
+          <div>
+            <h2 class="text-sm font-bold text-[#1c2621] mb-1">Perambatan Gangguan</h2>
+            <p>Gelombang mekanik memindahkan <strong>energi</strong> melalui medium tanpa memindahkan materi secara permanen. Elemen medium hanya berosilasi di sekitar posisi kesetimbangannya.</p>
+          </div>
+          <div class="formula-box rounded-xl p-3 space-y-1.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-teal-800">Fungsi Gelombang Umum</div>
+            <div class="font-mono-num text-sm font-semibold text-[#1c2621]">y(x, t) = f(x − vt) <span class="text-[11px] font-normal text-[#526058]">(ke +x)</span></div>
+            <div class="font-mono-num text-sm font-semibold text-[#1c2621]">y(x, t) = f(x + vt) <span class="text-[11px] font-normal text-[#526058]">(ke −x)</span></div>
+          </div>
+          <div class="space-y-2">
+            <h3 class="font-bold text-[#1c2621]">Klasifikasi Gelombang Mekanik:</h3>
+            <ul class="list-disc pl-4 space-y-1.5">
+              <li><strong>Transversal:</strong> Arah getar elemen medium (Partikel P) <em>tegak lurus</em> terhadap arah rambat gelombang (contoh: gelombang tali, gelombang S gempa).</li>
+              <li><strong>Longitudinal:</strong> Arah getar elemen medium <em>sejajar</em> arah rambat, membentuk daerah rapatan dan regangan (contoh: pegas, bunyi, gelombang P gempa).</li>
+              <li><strong>Permukaan Air:</strong> Kombinasi transversal dan longitudinal; partikel air di permukaan bergerak membentuk lintasan <em>melingkar</em>.</li>
+            </ul>
+          </div>
+        `,
+        '16.2': `
+          <div>
+            <h2 class="text-sm font-bold text-[#1c2621] mb-1">Gelombang Berjalan &amp; Daya</h2>
+            <p>Sumber getar harmonik sederhana menghasilkan gelombang sinusoidal. Cepat rambat gelombang pada tali hanya bergantung pada sifat medium (tegangan <em>T</em> dan rapat massa linear <em>μ</em>).</p>
+          </div>
+          <div class="formula-box rounded-xl p-3 space-y-1.5 font-mono-num text-xs">
+            <div class="text-[10px] font-sans font-bold uppercase tracking-wider text-teal-800">Persamaan Utama</div>
+            <div>y(x,t) = A sin(kx ∓ ωt)</div>
+            <div>v = √(T / μ) = λ f = ω / k</div>
+            <div>v<sub>y,maks</sub> = ω A &nbsp;|&nbsp; a<sub>y,maks</sub> = ω<sup>2</sup> A</div>
+            <div>P = ½ μ ω<sup>2</sup> A<sup>2</sup> v</div>
+          </div>
+          <div class="space-y-2">
+            <h3 class="font-bold text-[#1c2621]">Pengamatan Kunci:</h3>
+            <ul class="list-disc pl-4 space-y-1.5">
+              <li><strong>Bedakan v dan v<sub>y</sub>:</strong> Cepat rambat gelombang <em>v</em> konstan pada tali seragam, sedangkan kecepatan transversal partikel <em>v<sub>y</sub></em> (panah hijau) berubah secara sinusoidal.</li>
+              <li><strong>Fase v<sub>y</sub> &amp; a<sub>y</sub>:</strong> Saat partikel P di titik setimbang (<em>y = 0</em>), |<em>v<sub>y</sub></em>| maksimum dan <em>a<sub>y</sub> = 0</em>. Di puncak/lembah, <em>v<sub>y</sub> = 0</em> dan |<em>a<sub>y</sub></em>| maksimum.</li>
+              <li><strong>Laju Transfer Energi (Daya P):</strong> Sebanding dengan kuadrat amplitudo (<em>A</em><sup>2</sup>) dan kuadrat frekuensi (<em>f</em><sup>2</sup>).</li>
+            </ul>
+          </div>
+        `,
+        '16.4': `
+          <div>
+            <h2 class="text-sm font-bold text-[#1c2621] mb-1">Pemantulan &amp; Transmisi</h2>
+            <p>Ketika pulsa mencapai ujung medium atau sambungan dua tali dengan rapat massa berbeda, sebagian atau seluruh energi akan dipantulkan dan sebagian dapat diteruskan (ditransmisikan).</p>
+          </div>
+          <div class="formula-box rounded-xl p-3 space-y-1.5 font-mono-num text-xs">
+            <div class="text-[10px] font-sans font-bold uppercase tracking-wider text-teal-800">Koefisien Batas</div>
+            <div>R = (v<sub>2</sub> − v<sub>1</sub>) / (v<sub>2</sub> + v<sub>1</sub>)</div>
+            <div>T<sub>amp</sub> = 2 v<sub>2</sub> / (v<sub>2</sub> + v<sub>1</sub>)</div>
+          </div>
+          <div class="space-y-2">
+            <h3 class="font-bold text-[#1c2621]">Aturan Pembalikan Fase:</h3>
+            <ul class="list-disc pl-4 space-y-1.5">
+              <li><strong>Ujung Terikat:</strong> Dinding memberi gaya reaksi ke bawah (Hukum III Newton), sehingga pulsa pantul <strong>terbalik (fase 180°)</strong>.</li>
+              <li><strong>Ujung Bebas:</strong> Cincin bebas naik-turun tanpa hambatan; pulsa pantul <strong>tidak terbalik (tegak)</strong>.</li>
+              <li><strong>Ringan → Berat (v<sub>1</sub> &gt; v<sub>2</sub>):</strong> Pulsa pantul <strong>terbalik</strong>, pulsa transmisi tegak dan melambat.</li>
+              <li><strong>Berat → Ringan (v<sub>1</sub> &lt; v<sub>2</sub>):</strong> Pulsa pantul <strong>tidak terbalik</strong>, pulsa transmisi tegak dan dipercepat.</li>
+            </ul>
+          </div>
+        `,
+        '17.1': `
+          <div>
+            <h2 class="text-sm font-bold text-[#1c2621] mb-1">Tekanan &amp; Cepat Rambat Bunyi</h2>
+            <p>Gelombang bunyi adalah gelombang longitudinal berupa rapatan (tekanan tinggi) dan regangan (tekanan rendah) yang merambat melalui medium elastis.</p>
+          </div>
+          <div class="formula-box rounded-xl p-3 space-y-1.5 font-mono-num text-xs">
+            <div class="text-[10px] font-sans font-bold uppercase tracking-wider text-teal-800">Persamaan Bunyi</div>
+            <div>s(x,t) = s<sub>maks</sub> cos(kx − ωt)</div>
+            <div>ΔP(x,t) = ΔP<sub>maks</sub> sin(kx − ωt)</div>
+            <div>ΔP<sub>maks</sub> = ρ v ω s<sub>maks</sub></div>
+            <div>v = √(B / ρ) &nbsp;|&nbsp; v<sub>udara</sub> = 331√(1 + T<sub>C</sub>/273)</div>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-bold text-[#1c2621]">Beda Fase 90°:</h3>
+            <p>Variasi tekanan <strong>ΔP</strong> berbeda fase 90° terhadap pergeseran partikel <strong>s</strong>. Saat simpangan partikel nol, perubahan tekanan justru mencapai maksimum (rapatan atau regangan).</p>
+          </div>
+          <div class="rounded-lg border border-[#d5d8ca] overflow-hidden">
+            <div class="bg-[#ebeae0] px-2.5 py-1 text-[10px] font-bold uppercase text-[#45544c]">Tabel Cepat Rambat Bunyi</div>
+            <table class="w-full text-[11px]">
+              <tbody class="divide-y divide-[#e5e7dc]">
+                <tr class="bg-[#fcfbf7]"><td class="px-2.5 py-1">Udara (0°C / 20°C)</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold">331 / 343 m/s</td></tr>
+                <tr class="bg-[#f5f6ef]"><td class="px-2.5 py-1">Air (25°C)</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold">1.493 m/s</td></tr>
+                <tr class="bg-[#fcfbf7]"><td class="px-2.5 py-1">Besi (Padat)</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold">5.950 m/s</td></tr>
+                <tr class="bg-[#f5f6ef]"><td class="px-2.5 py-1">Aluminium</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold">6.420 m/s</td></tr>
+              </tbody>
+            </table>
+          </div>
+        `,
+        '17.3': `
+          <div>
+            <h2 class="text-sm font-bold text-[#1c2621] mb-1">Intensitas &amp; Gelombang Bola</h2>
+            <p>Sumber titik memancarkan energi bunyi secara seragam ke segala arah membentuk muka gelombang bola. Energi tersebar pada luas permukaan bola <em>4πr</em><sup>2</sup>.</p>
+          </div>
+          <div class="formula-box rounded-xl p-3 space-y-1.5 font-mono-num text-xs">
+            <div class="text-[10px] font-sans font-bold uppercase tracking-wider text-teal-800">Intensitas &amp; Skala Desibel</div>
+            <div>I = P<sub>avg</sub> / (4πr<sup>2</sup>) = (ΔP<sub>maks</sub>)<sup>2</sup> / (2ρv)</div>
+            <div>β = 10 log<sub>10</sub>(I / I<sub>0</sub>) &nbsp;[dB]</div>
+            <div class="text-[10px] text-[#526058]">I<sub>0</sub> = 1,00 × 10<sup>−12</sup> W/m<sup>2</sup> (ambang dengar)</div>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-bold text-[#1c2621]">Hukum Kuadrat Terbalik &amp; dB:</h3>
+            <p>Jika jarak <em>r</em> digandakan (2×), luas penampang meningkat 4× sehingga intensitas <em>I</em> turun menjadi ¼-nya (turun ~6 dB). Peningkatan intensitas 10× menaikkan taraf intensitas sebesar +10 dB.</p>
+          </div>
+          <div class="rounded-lg border border-[#d5d8ca] overflow-hidden">
+            <div class="bg-[#ebeae0] px-2.5 py-1 text-[10px] font-bold uppercase text-[#45544c]">Skala Taraf Intensitas</div>
+            <table class="w-full text-[11px]">
+              <tbody class="divide-y divide-[#e5e7dc]">
+                <tr class="bg-[#fcfbf7]"><td class="px-2.5 py-1">Ambang Dengar</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold">0 dB</td></tr>
+                <tr class="bg-[#f5f6ef]"><td class="px-2.5 py-1">Percakapan Normal</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold">60 dB</td></tr>
+                <tr class="bg-[#fcfbf7]"><td class="px-2.5 py-1">Lalu Lintas Padat</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold">80 dB</td></tr>
+                <tr class="bg-[#f5f6ef]"><td class="px-2.5 py-1">Sirine / Ambang Nyeri</td><td class="px-2.5 py-1 text-right font-mono-num font-semibold text-red-700">120 dB</td></tr>
+              </tbody>
+            </table>
+          </div>
+        `,
+        '17.4': `
+          <div>
+            <h2 class="text-sm font-bold text-[#1c2621] mb-1">Efek Doppler &amp; Gelombang Kejut</h2>
+            <p>Gerak relatif antara sumber bunyi dan pengamat mengubah frekuensi yang terdeteksi. Efek ini bergantung pada <strong>kecepatan relatif</strong>, bukan pada jarak.</p>
+          </div>
+          <div class="formula-box rounded-xl p-3 space-y-1.5 font-mono-num text-xs">
+            <div class="text-[10px] font-sans font-bold uppercase tracking-wider text-teal-800">Efek Doppler &amp; Kerucut Mach</div>
+            <div>f' = [(v + v<sub>O</sub>) / (v − v<sub>S</sub>)] f</div>
+            <div>M = v<sub>S</sub> / v &nbsp;|&nbsp; sin θ = v / v<sub>S</sub></div>
+          </div>
+          <div class="space-y-2">
+            <h3 class="font-bold text-[#1c2621]">Fenomena Kunci:</h3>
+            <ul class="list-disc pl-4 space-y-1.5">
+              <li><strong>Subsonik (v<sub>S</sub> &lt; v):</strong> Muka gelombang merapat di depan sumber (λ' mengecil → <em>f'</em> naik) dan merenggang di belakang sumber (λ' membesar → <em>f'</em> turun).</li>
+              <li><strong>Supersonik (v<sub>S</sub> &gt; v):</strong> Sumber mendahului gelombang bunyinya sendiri, membentuk selubung kerucut 3D bertekanan sangat tinggi (<strong>Gelombang Kejut / Mach Cone</strong>) yang menghasilkan ledakan <em>Sonic Boom</em>.</li>
+              <li><strong>Aturan Tanda:</strong> Nilai <em>v<sub>O</sub></em> atau <em>v<sub>S</sub></em> bertanda positif (+) bila bergerak saling mendekati, dan negatif (−) bila saling menjauhi.</li>
+            </ul>
+          </div>
+        `
+      };
+      box.innerHTML = concepts[currentModule] || '';
+    }
+
+    let lastMetricsKey = '';
+    function updateMetricsBar(cards) {
+      const key = cards.map(c => c.value + c.sub).join('|');
+      if (key === lastMetricsKey) return;
+      lastMetricsKey = key;
+
+      const bar = document.getElementById('metrics-bar');
+      bar.innerHTML = cards.map(c => `
+        <div class="flex-1 min-w-[155px] bg-[#fcfbf7] border border-[#d5d8ca] rounded-xl px-3 py-1.5 shadow-2xs flex flex-col justify-center">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-[#526058] truncate">${c.label}</div>
+          <div class="font-mono-num text-xs sm:text-sm font-bold text-[#1c2621] truncate">${c.value}</div>
+          <div class="text-[10px] text-teal-800 font-medium truncate">${c.sub}</div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 6. AKSI NAVIGASI & KONTROL PENGGUNA
+    // =========================================================================
+    function selectChapter(ch) {
+      currentChapter = ch;
+      currentModule = CHAPTER_MODULES[ch][0].id;
+      loadCurrentModule();
+    }
+
+    function selectModule(modId) {
+      currentModule = modId;
+      loadCurrentModule();
+    }
+
+    function loadCurrentModule() {
+      simTime = 0;
+      lastMetricsKey = '';
+      renderTopNav();
+      renderLeftControls();
+      renderRightConcept();
+
+      const modInfo = CHAPTER_MODULES[currentChapter].find(m => m.id === currentModule);
+      document.getElementById('canvas-badge-sub').textContent = `Bab ${currentChapter} • ${currentModule}`;
+      document.getElementById('canvas-badge-title').textContent = modInfo ? modInfo.shortTitle : '';
+
+      clearActiveGroup();
+      if (currentModule === '16.1') currentSceneController = buildModule16_1();
+      else if (currentModule === '16.2') currentSceneController = buildModule16_2();
+      else if (currentModule === '16.4') currentSceneController = buildModule16_4();
+      else if (currentModule === '17.1') currentSceneController = buildModule17_1();
+      else if (currentModule === '17.3') currentSceneController = buildModule17_3();
+      else if (currentModule === '17.4') currentSceneController = buildModule17_4();
+    }
+
+    function togglePlayPause() {
+      isPlaying = !isPlaying;
+      document.getElementById('icon-play-pause').textContent = isPlaying ? '⏸' : '▶';
+      document.getElementById('text-play-pause').textContent = isPlaying ? 'Jeda' : 'Putar';
+      const badge = document.getElementById('sim-status-badge');
+      badge.textContent = isPlaying ? 'Berjalan' : 'Dijeda';
+      badge.className = isPlaying
+        ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100/90 text-emerald-800 border border-emerald-200'
+        : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200';
+    }
+
+    function resetSimulation() {
+      const defaults = getDefaultState();
+      if (currentModule === '16.1') appState.m16_1 = defaults.m16_1;
+      else if (currentModule === '16.2') appState.m16_2 = defaults.m16_2;
+      else if (currentModule === '16.4') appState.m16_4 = defaults.m16_4;
+      else if (currentModule === '17.1') appState.m17_1 = defaults.m17_1;
+      else if (currentModule === '17.3') appState.m17_3 = defaults.m17_3;
+      else if (currentModule === '17.4') appState.m17_4 = defaults.m17_4;
+      if (!isPlaying) togglePlayPause();
+      loadCurrentModule();
+    }
+
+    function set16_1Mode(mode) {
+      appState.m16_1.mode = mode;
+      loadCurrentModule();
+    }
+
+    function set16_4Scenario(scen) {
+      appState.m16_4.scenario = scen;
+      appState.m16_4.pulseTime = 0;
+      appState.m16_4.pulseActive = true;
+      loadCurrentModule();
+    }
+
+    function triggerSinglePulse() {
+      appState.m16_4.pulseTime = 0;
+      appState.m16_4.pulseActive = true;
+      if (!isPlaying) togglePlayPause();
+    }
+
+    function setDopplerPreset(vS, vO) {
+      appState.m17_4.vS = vS;
+      appState.m17_4.vO = vO;
+      loadCurrentModule();
+    }
+
+    // =========================================================================
+    // 7. LOOP ANIMASI UTAMA (DIMULAI SETELAH WINDOW ONLOAD)
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const rawDt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      const speedMul = (currentModule === '16.1') ? appState.m16_1.simSpeed : 1.0;
+      const dt = isPlaying ? rawDt * speedMul : 0;
+      simTime += dt;
+
+      if (controls && controls.update) controls.update();
+      if (currentSceneController && currentSceneController.update) {
+        currentSceneController.update(dt, simTime);
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      try {
+        initThree();
+        loadCurrentModule();
+        lastFrameTime = performance.now();
+        animate();
+      } catch (err) {
+        console.error('Gagal menginisialisasi simulasi 3D:', err);
+        document.getElementById('canvas-wrapper').innerHTML =
+          '<div class="p-6 text-center text-sm text-red-700">Gagal memuat WebGL 3D. Pastikan browser mendukung WebGL dan koneksi CDN Three.js tersedia.</div>';
+      }
+    };
+  </script>
+</body>
+</html>
